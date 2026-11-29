@@ -23,7 +23,6 @@ import path from "node:path";
 import { AutocompleteData } from "../typings/types";
 import { HZClient } from "./HZClient";
 import { Interaction, InteractionType } from 'discord.js';
-import { Translator } from "./Translator";
 
 /**
  * 掌管斜線指令中的自動匹配選項
@@ -81,28 +80,15 @@ export class AutocompleteManager {
     if (interaction.user.blocked) return;
     if (this.client.devMode && !interaction.channel?.isTestChannel()) return;
 
-    let commandName = interaction.commandName;
-    if (commandName === "z") {
-      // 因為 z 指令都是群組指令，所以 getSubcommand 是 required
-      const subcommand = interaction.options.getSubcommand(true);
+    const commandPath = [interaction.commandName];
 
-      const zAlias = Translator.getFullCommandName(subcommand);
+    const subcommandGroup = interaction.options.getSubcommandGroup(false);
+    const subcommand = interaction.options.getSubcommand(false);
 
-      if (!zAlias) return interaction.respond([]);
-      
-      commandName = zAlias.join("_");
-    }
-    else {
-      const commandPath = [interaction.commandName];
+    if (subcommandGroup) commandPath.push(subcommandGroup);
+    if (subcommand) commandPath.push(subcommand);
 
-      const subcommandGroup = interaction.options.getSubcommandGroup(false);
-      const subcommand = interaction.options.getSubcommand(false);
-
-      if (subcommandGroup) commandPath.push(subcommandGroup);
-      if (subcommand) commandPath.push(subcommand);
-
-      commandName = commandPath.join("_");
-    }
+    const commandName = commandPath.join("_");
 
     const option = interaction.options.getFocused(true);
 

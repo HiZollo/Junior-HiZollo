@@ -26,7 +26,6 @@ import { CommandLoader } from "./CommandLoader";
 import { CommandParser } from "./CommandParser";
 import { HZClient } from "./HZClient";
 import { Source } from "./Source";
-import { Translator } from "./Translator";
 import config from '@root/config';
 import missingPermissions from "../features/utils/missingPermissions";
 import { CommandManagerRejectReason, CommandParserOptionResultStatus, CommandType } from "../typings/enums";
@@ -99,16 +98,11 @@ export class CommandManager extends EventEmitter {
     const subcommandGroup = interaction.options.getSubcommandGroup(false);
     const subcommand = interaction.options.getSubcommand(false);
 
-    let commandPath: CommandPath = [
+    const commandPath: CommandPath = [
       interaction.commandName,
       ...(subcommandGroup ? [subcommandGroup] : []),
       ...(subcommand ? [subcommand] : [])
     ];
-
-    // /z 的既有 shortcut
-    if (interaction.commandName === "z" && subcommand) {
-      commandPath = Translator.getFullCommandName(subcommand) ?? commandPath;
-    }
 
     const command = this.get(commandPath);
     const commandName = command?.path ?? commandPath;
@@ -291,16 +285,6 @@ export class CommandManager extends EventEmitter {
    */
   private resolveMessage(tokens: string[]): MessageCommandResolution | null {
     if (!tokens.length) return null;
-
-    // 先找 z 指令捷徑
-    if (tokens[0].toLowerCase() === "z" && tokens[1]) {
-      const path = Translator.getFullCommandName(tokens[1].toLowerCase());
-
-      if (path) {
-        const command = this.get(path);
-        if (command) return { command, consumed: 2 };
-      }
-    }
 
     let commands = this.commands;
     let current: Command | null = null;

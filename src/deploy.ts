@@ -27,7 +27,6 @@ import { CommandGroup } from "./classes/CommandGroup";
 import { CommandLoader } from "./classes/CommandLoader";
 import { CommandType } from "./typings/enums";
 import { HZCommandOptionData } from "./typings/types";
-import { Translator } from "./classes/Translator";
 
 type CommandScope = "global" | "dev" | "all";
 
@@ -142,7 +141,6 @@ function loadCommands(
   scope: CommandScope
 ): RESTPostAPIApplicationCommandsJSONBody[] {
   const result: RESTPostAPIApplicationCommandsJSONBody[] = [];
-  const zCommands: SlashCommandSubcommandBuilder[] = [];
 
   for (const command of commands.values()) {
     if (!(command instanceof CommandGroup)) {
@@ -174,27 +172,11 @@ function loadCommands(
       }
 
       optionCount++;
-
-      const shortcut = Translator.getZShortcut(child.path);
-      if (shortcut) {
-        zCommands.push(parseSubcommand(child).setName(shortcut));
-      }
     }
 
     if (!optionCount) continue;
     if (optionCount > 25) throw new Error(`指令 ${command.path.join(' ')} 超過 Discord 的 25 個選項上限`);
 
-    result.push(builder.toJSON());
-  }
-
-  // 處理 z 指令
-  if (zCommands.length) {
-    const builder = new SlashCommandBuilder()
-      .setName("z")
-      .setDescription("執行 z 指令")
-      .setDMPermission(false);
-
-    zCommands.forEach(command => builder.addSubcommand(command));
     result.push(builder.toJSON());
   }
 
