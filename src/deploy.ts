@@ -66,7 +66,7 @@ type CommandScope = "global" | "dev" | "all";
     const dirPath = path.join(__dirname, "./commands");
     const commands = CommandLoader.load(dirPath);
 
-    if (guildId) {
+    if (guildId && guildId === constant.devGuild.id) {
       const guildCommands = loadCommands(commands, "all");
 
       console.log(`正在註冊伺服器指令`);
@@ -80,6 +80,23 @@ type CommandScope = "global" | "dev" | "all";
 
     const globalCommands = loadCommands(commands, "global");
     const devCommands = loadCommands(commands, "dev");
+
+    if (guildId) {
+      console.log(`正在註冊公開伺服器指令`);
+      await rest.put(
+        Routes.applicationGuildCommands(config.bot.id, guildId),
+        { body: globalCommands }
+      );
+      console.log(`公開伺服器指令註冊成功`);
+
+      console.log(`正在註冊私人指令`);
+      await rest.put(
+        Routes.applicationGuildCommands(config.bot.id, guildId),
+        { body: devCommands }
+      );
+      console.log(`私人指令註冊成功`);
+      return;
+    }
 
     console.log("正在註冊全域指令");
     await rest.put(
