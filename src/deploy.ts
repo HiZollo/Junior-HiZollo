@@ -91,7 +91,7 @@ type CommandScope = "global" | "dev" | "all";
 
       console.log(`正在註冊私人指令`);
       await rest.put(
-        Routes.applicationGuildCommands(config.bot.id, guildId),
+        Routes.applicationGuildCommands(config.bot.id, constant.devGuild.id),
         { body: devCommands }
       );
       console.log(`私人指令註冊成功`);
