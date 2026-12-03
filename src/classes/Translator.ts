@@ -28,35 +28,6 @@ import { HZCommandOptionData } from "../typings/types";
  */
 export class Translator extends null {
   /**
-   * 將群組指令全名轉換為 z 指令的捷徑名稱
-   * @param commandName 由群組名稱及指令名稱構成的群組指令全名
-   * @returns 捷徑名稱
-   */
-  static getZShortcut([groupName, commandname]: [string, string]): string | void {
-    if (!(groupName in this.ZShortcut)) return;
-    const nextLayer = this.ZShortcut[groupName as keyof typeof this.ZShortcut];
-
-    if (!(commandname in nextLayer)) return;
-    return nextLayer[commandname as keyof typeof nextLayer];
-  }
-
-  /**
-   * 將 z 指令的捷徑名稱轉換為群組指令全名
-   * @param zShortcut z 指令的捷徑名稱
-   * @returns 群組指令全名
-   */
-  static getFullCommandName(zShortcut: string): [string, string] | void {
-    for (const groupName in this.ZShortcut) {
-      const nextLayer = this.ZShortcut[groupName as keyof typeof this.ZShortcut];
-      for (const commandName in nextLayer) {
-        if (nextLayer[commandName as keyof typeof nextLayer] === zShortcut) {
-          return [groupName, commandName];
-        }
-      }
-    }
-  }
-
-  /**
    * 將權限的英文字串轉換為中文名稱
    * @param input 任意字串
    * @returns 權限的中文名稱
@@ -98,31 +69,6 @@ export class Translator extends null {
     }
     return this.ApplicationCommandOptionTypeChinese[option.type];
   }
-
-  /**
-   * z 指令的對照表
-   */
-  static readonly ZShortcut = Object.freeze({
-    diep: {
-      fact: 'f', 
-      random: 'rt', 
-      server: 's', 
-      tank: 't', 
-      wiki: 'w'
-    }, 
-    music: {
-      join: 'j', 
-      leave: 'l', 
-      play: 'p', 
-      playlist: 'pl', 
-      remove: 'rm', 
-      resend: 'rs'
-    }, 
-    osu: {
-      best: 'bp', 
-      user: 'u'
-    }
-  });
 
   /**
    * 權限—中文名稱對照表
@@ -225,7 +171,7 @@ export class Translator extends null {
     [CommandType.Information]: '資訊', 
     [CommandType.Miscellaneous]: '雜項', 
     [CommandType.Network]: '聯絡網', 
-    [CommandType.SubcommandGroup]: '指令群', 
+    [CommandType.CommandGroup]: '指令群', 
     [CommandType.Utility]: '功能'
   });
 
@@ -241,7 +187,7 @@ export class Translator extends null {
     [CommandType.Information]: '顯示 HiZollo 的相關資訊', 
     [CommandType.Miscellaneous]: '開發者懶得分類的指令', 
     [CommandType.Network]: '查看 HiZollo 聯絡網的相關功能', 
-    [CommandType.SubcommandGroup]: '集合很多指令的指令', 
+    [CommandType.CommandGroup]: '集合很多指令的指令', 
     [CommandType.Utility]: 'HiZollo 多少還是會一些有用的功能好嗎'
   });
 
