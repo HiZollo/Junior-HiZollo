@@ -31,7 +31,12 @@ export default class Hzs extends Command<[string | null]> {
     super({
       type: CommandType.Utility, 
       name: 'hzs', 
-      description: '讓我來幫你計算一串算式，支援四則運算及各類數學函式', 
+      description: '執行 HiZollo Script 程式', 
+      extraDescription: 
+        'HiZollo Script 是由 HiZollo 開發團隊設計的一種簡易程式語言。\n' +
+        '有關其語法說明可以參考[這份文件](https://github.com/HiZollo/HiZollo-Script-Compiler/blob/main/docs/syntax.md)。\n' +
+        '有關可以接入的額外模組，可以參考[這裡](https://github.com/HiZollo/HiZollo-Script-StdLib/tree/main/docs)的文件。目前可以使用的模組有其中的 \`Math\`、\`io\`、\`time\`。\n\n' +
+        '程式執行時間限制為三秒鐘。如果是在 HiZollo 官方伺服器執行，時間限制為一分鐘。',
       options: [{ 
         type: ApplicationCommandOptionType.String, 
         name: '僅編譯',
@@ -44,7 +49,7 @@ export default class Hzs extends Command<[string | null]> {
 
   public async execute(source: Source, [compileOnly]: [string | null]): Promise<void> {
     await source.defer();
-    await source.editReply('請輸入你的 HiZollo Script 原始碼')
+    await source.update('請輸入你的 HiZollo Script 原始碼')
 
     const collected = await source.channel.awaitMessages({
       filter: m => m.author.id === source.user.id,
