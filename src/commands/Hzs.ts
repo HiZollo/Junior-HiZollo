@@ -157,8 +157,8 @@ export default class Hzs extends Command<[string | null]> {
   }
 
   private extractContent(content: string): string {
-      const match = content.match(/^```[^\r\n]*\r?\n([\s\S]*?)\r?\n```$/);
-      return match ? match[1] : content;
+    const match = content.match(/^```[^\r\n]*\r?\n([\s\S]*?)\r?\n```$/);
+    return match ? match[1] : content;
   }
 
   private wrapInCodeBlock(content: string): string {
