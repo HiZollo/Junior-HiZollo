@@ -20,7 +20,6 @@
 import { ApplicationCommandOptionType } from "discord.js";
 import { Command } from "../classes/Command";
 import { Source } from "../classes/Source";
-// import removeMd from "../features/utils/removeMd";
 import { CommandType } from "../typings/enums";
 import { compiler } from '../features/hzscript/compiler';
 import { ExecutionError, ExecutionErrorCode, ExecutionWorker } from "@hizollo/hzscript";
