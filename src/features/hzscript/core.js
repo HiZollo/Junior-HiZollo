@@ -42,7 +42,7 @@ function _panic(e) {
         }
         break;
       case "INVALID_STATE_REMOVE_COUNT":
-        process.stderr.write(`錯誤：${n} 不是正確的移除量`)
+        process.stderr.write(`錯誤：${e.data.received} 不是正確的移除量`)
         break;
       case "INCORRECT_CONTAINER":
         process.stderr.write(`錯誤：應傳入 ${e.data.expect} 容器，卻得到 ${e.data.received}`)
