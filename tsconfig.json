@@ -7,8 +7,6 @@
     "sourceMap": true,
     "outDir": "./dist",
     "rootDir": ".",
-    "allowJs": true,
-    "checkJs": false,
     "removeComments": true,
     "noEmitOnError": true,
     "esModuleInterop": true,

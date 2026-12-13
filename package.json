@@ -10,10 +10,11 @@
   "scripts": {
     "dev": "tsc-watch --onSuccess resolve-tspaths",
     "build": "tsc",
-    "postbuild": "resolve-tspaths",
+    "postbuild": "resolve-tspaths && npm run install-hzs-core",
     "deploy": "dotenv run -- node dist/src/deploy.js",
     "clean": "dotenv run -- node dist/src/deploy.js --clean",
     "rg-webhook": "dotenv run -- node dist/src/register-webhook.js",
+    "install-hzs-core": "node dist/src/scripts/installHzsCore.js",
     "start": "dotenv run -- node dist/src/index.js",
     "test": "dotenv run -- node dist/src/index.js dev"
   },
@@ -46,6 +47,7 @@
   "devDependencies": {
     "@types/node": "^26.6.6",
     "resolve-tspaths": "^0.8.23",
+    "terser": "^5.51.4",
     "tsc-watch": "^7.2.1",
     "typescript": "^6.0.3"
   }
