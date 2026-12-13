@@ -82,6 +82,8 @@ export default class Hzs extends Command<[string | null]> {
     }
 
     const isMainGuildOrDevGuild = source.guild.id === constant.mainGuild.id || source.guild.id === constant.devGuild.id;
+    const stdoutLimit = 1000;
+    const stderrLimit = 500;
     try {
       const ew = new ExecutionWorker(result.build.full);
       const timeLimit = isMainGuildOrDevGuild ? 60e3 : 3e3;
@@ -93,11 +95,11 @@ export default class Hzs extends Command<[string | null]> {
           stackSizeMb: 2,
         },
         stdout: {
-          maxOutputSize: 1000,
+          maxOutputSize: stdoutLimit,
           onLimit: 'roll'
         },
         stderr: {
-          maxOutputSize: 500,
+          maxOutputSize: stderrLimit,
           onLimit: 'stop'
         }
       });
@@ -108,6 +110,19 @@ export default class Hzs extends Command<[string | null]> {
           output += '\n';
         }
         output += executeResult.stderr;
+      }
+
+      const notices: string[] = [];
+
+      if (executeResult.outputLimitExceeded.stdout) notices.push(`[stdout 已截斷，僅顯示最後 ${stdoutLimit} 個字元]`);
+      if (executeResult.outputLimitExceeded.stderr) notices.push(`[stderr 已截斷，僅顯示最前 ${stderrLimit} 個字元]`);
+
+      if (notices.length > 0) {
+        if (output.length > 0 && !output.endsWith('\n')) {
+          output += '\n';
+        }
+
+        output += notices.join('\n');
       }
 
       message.reply(this.wrapInCodeBlock(`${output}\n\n執行結束，退出代碼 ${executeResult.exitCode}，用時 ${executeResult.executionTime}ms\n`));
@@ -130,7 +145,7 @@ export default class Hzs extends Command<[string | null]> {
             return;
           // 這兩條目前理論上不會執行到，但先放著
           case ExecutionErrorCode.EXCEED_STDOUT_LIMIT:
-          case ExecutionErrorCode.EXCEED_STDOUT_LIMIT:
+          case ExecutionErrorCode.EXCEED_STDERR_LIMIT:
             message.reply('你的程式輸出的字符超過了設定上限');
             return;
 
