@@ -8,7 +8,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "dev": "tsc-watch --onSuccess resolve-tspaths",
+    "dev": "tsc-watch --onSuccess 'npm run postbuild'",
     "build": "tsc",
     "postbuild": "resolve-tspaths && npm run install-hzs-core",
     "deploy": "dotenv run -- node dist/src/deploy.js",

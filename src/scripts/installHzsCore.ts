@@ -41,6 +41,8 @@ const content = fs.readFileSync(corePath, "utf-8")
 
   fs.mkdirSync(path.dirname(distPath), { recursive: true })
   fs.writeFileSync(distPath, result.code, "utf-8")
+
+  console.log('Done!')
 })().catch((error) => {
   console.error(error)
   process.exit(1)
