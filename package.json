@@ -36,7 +36,7 @@
     "@hizollo/calculator": "^1.1.1",
     "@hizollo/games": "^3.0.0-beta.0",
     "@hizollo/hzscript": "^1.8.0",
-    "@hizollo/hzscript-stdlib": "github:HiZollo/HiZollo-Script-StdLib#6a41b11",
+    "@hizollo/hzscript-stdlib": "github:HiZollo/HiZollo-Script-StdLib#stable",
     "@hizollo/osu-api": "^1.2.4",
     "discord.js": "^14.28.1",
     "dotenv": "^18.0.9",
@@ -50,5 +50,8 @@
     "terser": "^5.51.4",
     "tsc-watch": "^7.2.1",
     "typescript": "^6.0.3"
+  },
+  "allowScripts": {
+    "github:HiZollo/HiZollo-Script-StdLib#6a41b113625eee5d5839506705146409fae65e30": true
   }
 }
