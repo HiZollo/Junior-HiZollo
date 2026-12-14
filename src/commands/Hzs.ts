@@ -123,7 +123,10 @@ export default class Hzs extends Command<[string | null]> {
         output += notices.join('\n');
       }
 
-      message.reply(this.wrapInCodeBlock(`${output}\n\n執行結束，退出代碼 ${executeResult.exitCode}，用時 ${executeResult.executionTime}ms\n`));
+      message.reply({
+        content: this.wrapInCodeBlock(`${output}\n\n執行結束，退出代碼 ${executeResult.exitCode}，用時 ${executeResult.executionTime}ms\n`),
+        allowedMentions: { parse: [] }
+      });
     } catch (err: unknown) {
       if (err instanceof ExecutionError) {
         switch (err.code) {
