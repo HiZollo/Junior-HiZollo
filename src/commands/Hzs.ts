@@ -51,15 +51,14 @@ export default class Hzs extends Command<[string | null]> {
   public async execute(source: Source, [compileOnly]: [string | null]): Promise<void> {
     if (this.userExecutingHzs.has(source.user.id)) {
       await source.defer({ flags: MessageFlags.Ephemeral })
-      await source.update({ content: '你現在有 HiZollo Script 程式在執行中，請等該程式結束後再試一次' })
+      await source.update({ content: '你現在有 HiZollo Script 程式正在等待輸入或執行中，請稍後再試一次' })
       return
     }
 
-    await source.defer();
-    await source.update('請輸入你的 HiZollo Script 原始碼')
-
     try {
       this.userExecutingHzs.add(source.user.id)
+      await source.defer();
+      await source.update('請輸入你的 HiZollo Script 原始碼')
 
       const collected = await source.channel.awaitMessages({
         filter: m => m.author.id === source.user.id,
