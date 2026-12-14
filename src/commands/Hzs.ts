@@ -71,12 +71,11 @@ export default class Hzs extends Command<[string | null]> {
       return;
     }
 
+    
     if (compileOnly) {
-      message.reply(`\`\`\`js\n${result.build.partial}\n\`\`\``)
-      // return message.reply({
-        // content: `\`\`\`js\n${result.build.partial}\n\`\`\``,
-        // files: [{ attachment: Buffer.from(result.build.full), name: 'out.js' }]
-      // });
+      message.reply({
+        files: [{ attachment: Buffer.from(result.build.full), name: 'out.js' }]
+      });
       return;
     }
 
