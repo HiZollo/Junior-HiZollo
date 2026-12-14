@@ -17,7 +17,7 @@
  * You should have received a copy of the GNU General Public License
  * along with Junior HiZollo. If not, see <https://www.gnu.org/licenses/>.
  */
-import { ApplicationCommandOptionType } from "discord.js";
+import { ApplicationCommandOptionType, MessageFlags } from "discord.js";
 import { Command } from "../classes/Command";
 import { Source } from "../classes/Source";
 import { CommandType } from "../typings/enums";
@@ -46,114 +46,129 @@ export default class Hzs extends Command<[string | null]> {
     });
   }
 
+  private userExecutingHzs = new Set<string>()
+
   public async execute(source: Source, [compileOnly]: [string | null]): Promise<void> {
+    if (this.userExecutingHzs.has(source.user.id)) {
+      await source.defer({ flags: MessageFlags.Ephemeral })
+      await source.update({ content: '你現在有 HiZollo Script 程式在執行中，請等該程式結束後再試一次' })
+      return
+    }
+
     await source.defer();
     await source.update('請輸入你的 HiZollo Script 原始碼')
 
-    const collected = await source.channel.awaitMessages({
-      filter: m => m.author.id === source.user.id,
-      max: 1,
-      time: 60e3,
-      errors: ['time']
-    }).catch(() => null)
-
-    const message = collected?.first?.()
-    if (!message) {
-      source.editReply('輸入超時，請重新執行指令')
-      return;
-    }
-
-    const code = this.extractContent(message.content)
-    const result = compiler.compile(code);
-
-    if (result.errorCount > 0) {
-      message.reply(this.wrapInCodeBlock(`${result.errorMessages.textify}\n\n編譯結束，錯誤數量：${result.errorCount}`))
-      return;
-    }
-
-    
-    if (compileOnly) {
-      message.reply({
-        files: [{ attachment: Buffer.from(result.build.full), name: 'out.js' }]
-      });
-      return;
-    }
-
-    const isMainGuildOrDevGuild = source.guild.id === constant.mainGuild.id || source.guild.id === constant.devGuild.id;
-    const stdoutLimit = 1000;
-    const stderrLimit = 500;
     try {
-      const ew = new ExecutionWorker(result.build.full);
-      const timeLimit = isMainGuildOrDevGuild ? 60e3 : 3e3;
-      const executeResult = await ew.execute({
-        maxExecutionTime: timeLimit,
-        resourceLimits: {
-          maxOldGenerationSizeMb: 48,
-          maxYoungGenerationSizeMb: 12,
-          stackSizeMb: 2,
-        },
-        stdout: {
-          maxOutputSize: stdoutLimit,
-          onLimit: 'roll'
-        },
-        stderr: {
-          maxOutputSize: stderrLimit,
-          onLimit: 'stop'
-        }
-      });
+      this.userExecutingHzs.add(source.user.id)
 
-      let output = executeResult.stdout
-      if (executeResult.stderr) {
-        if (output.length > 0 && !output.endsWith('\n')) {
-          output += '\n';
-        }
-        output += executeResult.stderr;
+      const collected = await source.channel.awaitMessages({
+        filter: m => m.author.id === source.user.id,
+        max: 1,
+        time: 60e3,
+        errors: ['time']
+      }).catch(() => null)
+
+      const message = collected?.first?.()
+      if (!message) {
+        source.editReply('輸入超時，請重新執行指令')
+        return;
       }
 
-      const notices: string[] = [];
+      const code = this.extractContent(message.content)
+      const result = compiler.compile(code);
 
-      if (executeResult.outputLimitExceeded.stdout) notices.push(`[stdout 已截斷，僅顯示最後 ${stdoutLimit} 個字元]`);
-      if (executeResult.outputLimitExceeded.stderr) notices.push(`[stderr 已截斷，僅顯示最前 ${stderrLimit} 個字元]`);
-
-      if (notices.length > 0) {
-        if (output.length > 0 && !output.endsWith('\n')) {
-          output += '\n';
-        }
-
-        output += notices.join('\n');
+      if (result.errorCount > 0) {
+        message.reply(this.wrapInCodeBlock(`${result.errorMessages.textify}\n\n編譯結束，錯誤數量：${result.errorCount}`))
+        return;
       }
 
-      message.reply({
-        content: this.wrapInCodeBlock(`${output}\n\n執行結束，退出代碼 ${executeResult.exitCode}，用時 ${executeResult.executionTime}ms\n`),
-        allowedMentions: { parse: [] }
-      });
-    } catch (err: unknown) {
-      if (err instanceof ExecutionError) {
-        switch (err.code) {
-          case ExecutionErrorCode.WORKER_ERROR:
-            message.reply('你的程式在執行過程中出現了錯誤')
-            return;
-          case ExecutionErrorCode.EXCEED_RUNTIME_LIMIT:
-            if (!isMainGuildOrDevGuild) {
-              message.reply('你的程式超過了運行時間限制（三秒鐘），請調整你的程式或分段執行')
-              source.channel.send('如果你需要更多時間，在 HiZollo 官方伺服器中執行的 HiZollo Script 可以獲得二十倍執行時間')
-            } else {
-              message.reply('你的程式超過了運行時間限制（一分鐘），請調整你的程式或分段執行')
-            }
-            return;
-          case ExecutionErrorCode.EXCEED_MEMORY_LIMIT:
-            message.reply('你的程式使用的資源超過了設定的上限，請調整你的程式後重試');
-            return;
-          // 這兩條目前理論上不會執行到，但先放著
-          case ExecutionErrorCode.EXCEED_STDOUT_LIMIT:
-          case ExecutionErrorCode.EXCEED_STDERR_LIMIT:
-            message.reply('你的程式輸出的字符超過了設定上限');
-            return;
-
-        }
+      
+      if (compileOnly) {
+        message.reply({
+          files: [{ attachment: Buffer.from(result.build.full), name: 'out.js' }]
+        });
+        return;
       }
-      message.reply('出現未知錯誤，如果這持續發生，請聯繫 HiZollo 開發者')
-      throw err;
+
+      const isMainGuildOrDevGuild = source.guild.id === constant.mainGuild.id || source.guild.id === constant.devGuild.id;
+      const stdoutLimit = 1000;
+      const stderrLimit = 500;
+      try {
+        const ew = new ExecutionWorker(result.build.full);
+        const timeLimit = isMainGuildOrDevGuild ? 60e3 : 3e3;
+        const executeResult = await ew.execute({
+          maxExecutionTime: timeLimit,
+          resourceLimits: {
+            maxOldGenerationSizeMb: 48,
+            maxYoungGenerationSizeMb: 12,
+            stackSizeMb: 2,
+          },
+          stdout: {
+            maxOutputSize: stdoutLimit,
+            onLimit: 'roll'
+          },
+          stderr: {
+            maxOutputSize: stderrLimit,
+            onLimit: 'stop'
+          }
+        });
+
+        let output = executeResult.stdout
+        if (executeResult.stderr) {
+          if (output.length > 0 && !output.endsWith('\n')) {
+            output += '\n';
+          }
+          output += executeResult.stderr;
+        }
+
+        const notices: string[] = [];
+
+        if (executeResult.outputLimitExceeded.stdout) notices.push(`[stdout 已截斷，僅顯示最後 ${stdoutLimit} 個字元]`);
+        if (executeResult.outputLimitExceeded.stderr) notices.push(`[stderr 已截斷，僅顯示最前 ${stderrLimit} 個字元]`);
+
+        if (notices.length > 0) {
+          if (output.length > 0 && !output.endsWith('\n')) {
+            output += '\n';
+          }
+
+          output += notices.join('\n');
+        }
+
+        message.reply({
+          content: this.wrapInCodeBlock(`${output}\n\n執行結束，退出代碼 ${executeResult.exitCode}，用時 ${executeResult.executionTime}ms\n`),
+          allowedMentions: { parse: [] }
+        });
+      } catch (err: unknown) {
+        if (err instanceof ExecutionError) {
+          switch (err.code) {
+            case ExecutionErrorCode.WORKER_ERROR:
+              message.reply('你的程式在執行過程中出現了錯誤')
+              return;
+            case ExecutionErrorCode.EXCEED_RUNTIME_LIMIT:
+              if (!isMainGuildOrDevGuild) {
+                message.reply('你的程式超過了運行時間限制（三秒鐘），請調整你的程式或分段執行')
+                source.channel.send('如果你需要更多時間，在 HiZollo 官方伺服器中執行的 HiZollo Script 可以獲得二十倍執行時間')
+              } else {
+                message.reply('你的程式超過了運行時間限制（一分鐘），請調整你的程式或分段執行')
+              }
+              return;
+            case ExecutionErrorCode.EXCEED_MEMORY_LIMIT:
+              message.reply('你的程式使用的資源超過了設定的上限，請調整你的程式後重試');
+              return;
+            // 這兩條目前理論上不會執行到，但先放著
+            case ExecutionErrorCode.EXCEED_STDOUT_LIMIT:
+            case ExecutionErrorCode.EXCEED_STDERR_LIMIT:
+              message.reply('你的程式輸出的字符超過了設定上限');
+              return;
+
+          }
+        }
+        message.reply('出現未知錯誤，如果這持續發生，請聯繫 HiZollo 開發者')
+        throw err;
+      }
+
+    } finally {
+      this.userExecutingHzs.delete(source.user.id)
     }
 
   }
