@@ -77,7 +77,10 @@ export default class Hzs extends Command<[string | null]> {
       const result = compiler.compile(code);
 
       if (result.errorCount > 0) {
-        message.reply(this.wrapInCodeBlock(`${result.errorMessages.textify}\n\n編譯結束，錯誤數量：${result.errorCount}`))
+        message.reply({
+          content: this.wrapInCodeBlock(`${result.errorMessages.textify}\n\n編譯結束，錯誤數量：${result.errorCount}`),
+          allowedMentions: { parse: [] }
+        });
         return;
       }
 
