@@ -52,6 +52,6 @@
     "typescript": "^6.0.3"
   },
   "allowScripts": {
-    "github:HiZollo/HiZollo-Script-StdLib#6a41b113625eee5d5839506705146409fae65e30": true
+    "github:HiZollo/HiZollo-Script-StdLib#stable": true
   }
 }
