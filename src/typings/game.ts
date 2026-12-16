@@ -3,7 +3,8 @@ import { BigTwoOptions, BullsAndCowsOptions, ChessOptions, FinalCodeOptions, Fli
 
 export interface DjsGameWrapperOptions {
   source: CommandInteraction | Message, 
-  time?: number
+  idleTimeMs?: number, 
+  botDelayMs?: number
 }
 
 export interface DjsGameInitializeMessageOptions {
@@ -39,12 +40,18 @@ export interface DjsLightsUpOptions extends DjsGameWrapperOptions, LightsUpOptio
   strings?: LightsUpStrings
 }
 
-export interface DjsTicTacToeOptions extends DjsGameWrapperOptions, TicTacToeOptions {
-  strings?: TicTacToeStrings
-}
+export interface DjsTicTacToeOptions extends DjsGameWrapperOptions, TicTacToeOptions {}
 
 export interface DjsTofeOptions extends DjsGameWrapperOptions, TofeOptions {
   strings?: TofeStrings
+}
+
+/**
+ * What a move did, as the wrapper needs to know.
+ * - `notice`: a line describing the move, shown above the game
+ */
+export interface DjsMoveOutcome {
+  notice?: string
 }
 
 export interface DjsInputResult {
@@ -56,6 +63,10 @@ export interface DjsInputResult {
 export interface GameStrings {
   name: string,
   playerLeft: string,
+  /**
+   * Shown when a player leaves because they were idle for too long. Falls back to `playerLeft`.
+   */
+  playerIdle?: string,
   controller: ControllerStrings,
   endMessages: EndMessageStrings
 }
@@ -110,7 +121,6 @@ export interface LightsUpStrings extends GameStrings {
 
 export interface TicTacToeStrings extends GameStrings {
   labels: string[][], 
-  previous: TicTacToePreviousStrings, 
   nowPlayer: string, 
   endMessages: TicTacToeEndMessageStrings
 }
@@ -144,9 +154,12 @@ export interface TofeControllerStrings extends ControllerStrings {
 
 export interface EndMessageStrings {
   win: string,
+  lose?: string,
+  draw?: string,
   idle: string,
   stopped: string,
   deleted: string,
+  botBroken?: string,
   gameStats: {
     header: string, 
     message: string
@@ -171,6 +184,7 @@ export interface LightsUpEndMessageStrings extends EndMessageStrings {
 
 export interface TicTacToeEndMessageStrings extends EndMessageStrings {
   draw: string
+  botBroken: string,
 }
 
 export interface TofeEndMessageStrings extends EndMessageStrings {
@@ -192,10 +206,6 @@ export interface FinalCodePreviousStrings {
 
 export interface GomokuPreviousStrings {
   move: string, 
-  idle: string
-}
-
-export interface TicTacToePreviousStrings {
   idle: string
 }
 

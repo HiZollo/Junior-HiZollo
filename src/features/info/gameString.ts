@@ -255,12 +255,9 @@ export default {
       ["\u200b", "\u200b", "\u200b", "\u200b"],
       ["\u200b", "\u200b", "\u200b", "\u200b"]
     ],
-    "previous": {
-      "idle": "<player> 錯過了他的回合",
-      "leaving": "<player> 想要結束這場遊戲"
-    },
     "nowPlayer": "現在輪到 <player>（<symbol>）了",
     "playerLeft": "<player> 已離開遊戲", 
+    "playerIdle": "<player> 閒置過久，已自動離開遊戲", 
     "controller": {
       "leave": "離開遊戲"
     },
@@ -270,6 +267,7 @@ export default {
       "idle": "遊戲已因閒置過久而自動停止",
       "stopped": "遊戲已因玩家要求而停止",
       "deleted": "等等，棋盤呢？沒有棋盤是要怎麼玩下去？",
+      "botBroken": "HiZollo 好像忘記怎麼玩圈圈叉叉了，如果這個問題一直出現，請使用 /bug 回報給開發者",
       "gameStats": {
         "header": "遊戲數據 - <game>",
         "message": "**總花費時間**：<min>:<sec>\n**總下棋次數**：<step>"

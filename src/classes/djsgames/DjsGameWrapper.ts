@@ -1,39 +1,61 @@
-import { EventEmitter } from 'node:events';
-import { ButtonInteraction, Client, Collection, CommandInteraction, ComponentType, EmbedBuilder, InteractionCollector, Message, SendableChannels } from 'discord.js';
-import { Game, Player } from '@hizollo/games';
-import { DjsGameInitializeMessageOptions, DjsGameWrapperOptions, DjsInputResult, GameStrings } from '../../typings/game';
+import {
+  ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, Client, CommandInteraction, ComponentType,
+  ContainerBuilder, InteractionCollector, Message, MessageCollector, MessageFlags, SendableChannels,
+  SeparatorBuilder, TextDisplayBuilder
+} from 'discord.js';
+import { Game, ReadonlyPlayer } from '@hizollo/games';
+import { DjsGameWrapperOptions, DjsMoveOutcome, GameStrings } from '../../typings/game';
 import fixedDigits from '../../features/utils/fixedDigits';
 import format from '../../features/utils/format';
-import sleep from '../../features/utils/sleep';
+import removeMd from '../../features/utils/removeMd';
 
-export abstract class DjsGameWrapper {
-  public client: Client;
-  public channel: SendableChannels;
-  public source: CommandInteraction | Message;
-  public time: number;
-  public mainMessage: Message | void;
-  public subMessage: Message | void;
-  public loser: Player | null;
-  public winner: Player | null;
+export type DjsTopLevelComponent = ActionRowBuilder<ButtonBuilder> | ContainerBuilder | SeparatorBuilder | TextDisplayBuilder;
 
-  protected controllerCollector: InteractionCollector<ButtonInteraction> | void;
-  protected conveyor: NodeJS.EventEmitter; // TODO: temp fix
+type PlayerAbortReason = "idle" | "left";
+type ErrorAbortReason = "deleted" | "botBroken";
+export type AbortReason = PlayerAbortReason | ErrorAbortReason;
 
-  public abstract strings: GameStrings;
-  public abstract getEndContent(): string;
-  
-  protected abstract game: Game;
-  protected abstract inputMode: number;
-  protected abstract buttonFilter(i: ButtonInteraction): boolean;
-  protected abstract messageFilter(m: Message): boolean;
-  protected abstract idleToDo(nowPlayer: Player): DjsInputResult;
-  protected abstract playToDo(nowPlayer: Player, input: any): DjsInputResult;
-  protected abstract botMove(bot: Player): Promise<DjsInputResult>;
-  protected abstract update(result: DjsInputResult): Promise<DjsInputResult>;
-  protected abstract end(status: string): Promise<void>;
+/**
+ * The wrapper is event-driven: it keeps one component collector (and one message collector, if the game
+ * takes text input) for the whole game, and a timer for the current turn. Every input, a player leaving,
+ * a bot's move or the turn timing out is handled when it happens; the game itself decides what the move
+ * does and whose turn is next.
+ *
+ * Subclasses only need to:
+ * - turn an input into a move with `applyInput()`, and a bot's move with `botMove()` if bots are allowed;
+ * - draw the game with `renderBody()`;
+ * - optionally change the end message with `endContent()`.
+ *
+ * Button custom ids:
+ * - `HZG_PLAY_<input>`: a move; `<input>` is passed to `applyInput()`.
+ * - `HZG_CTRL_leave`: the player leaves the game.
+ * - `HZG_CTRL_<action>`: any other control, passed to `onControl()`.
+ */
+export abstract class DjsGameWrapper<G extends Game = Game, S extends GameStrings = GameStrings> {
+  public readonly client: Client;
+  public readonly channel: SendableChannels;
+  public readonly source: CommandInteraction | Message;
+
+  public readonly idleTimeMs: number;
+  public readonly botDelayMs: number;
+  public readonly strings: S;
+
+  protected readonly game: G;
+  protected readonly acceptsMessages: boolean = false;
+
+  private mainMessage: Message | null = null;
+  private componentCollector: InteractionCollector<ButtonInteraction> | null = null;
+  private messageCollector: MessageCollector | null = null;
+  private turnTimer: NodeJS.Timeout | null = null;
+  private renderQueue: Promise<void> = Promise.resolve();
+
+  private notice: string | null = null;
+  private abortReason: AbortReason | null = null;
+  private resolveEnded: () => void = () => {};
+  private readonly ended: Promise<void>;
 
 
-  constructor({ source, time = 60e3 }: DjsGameWrapperOptions) {
+  constructor({ source, idleTimeMs = 60e3, botDelayMs = 2e3 }: DjsGameWrapperOptions, game: G, strings: S) {
     if (!source.channel || !source.channel.isSendable()) {
       throw new Error("The channel of the source is invalid.");
     }
@@ -41,217 +63,361 @@ export abstract class DjsGameWrapper {
     this.client = source.client;
     this.source = source;
     this.channel = source.channel;
-    this.time = time;
+    this.idleTimeMs = idleTimeMs;
+    this.botDelayMs = botDelayMs;
+    this.game = game;
+    this.strings = strings;
 
-    this.mainMessage = undefined;
-    this.subMessage = undefined;
-    this.loser = null;
-    this.winner = null;
-    this.controllerCollector = undefined;
-    this.conveyor = new EventEmitter() as NodeJS.EventEmitter;
-
-    this.ctrlCollected = this.ctrlCollected.bind(this);
+    this.ended = new Promise(resolve => {
+      this.resolveEnded = resolve;
+    });
   }
 
-  public async initialize(main: DjsGameInitializeMessageOptions, sub?: DjsGameInitializeMessageOptions): Promise<void> {
-    this.game.initialize();
+  /**
+   * 唯一的對外 API，呼叫後會直接開始遊戲直到結束
+   */
+  public async play(): Promise<void> {
+    this.game.start();
+    this.mainMessage = await this.send();
+
+    // 遊戲有可能一 start() 就直接結束，如點燈抽中大獎時
+    if (this.game.phase === "ongoing") {
+      this.listen(this.mainMessage);
+      this.beginTurn();
+      await this.ended;
+    }
+
+    await this.conclude();
+  }
+
+
+  /**
+   * 接收玩家輸入並轉換遊戲接受的參數，交由繼承者負責實作
+   * @param input 訊息內容或按鈕 custom_id 中 HZG_PLAY_ 後面接的字串
+   * @param player 當前玩家
+   * @returns 回傳 `null` 表示該輸入不合法，會直接忽略
+   */
+  protected abstract applyInput(input: string, player: ReadonlyPlayer): DjsMoveOutcome | null;
+
+  /**
+   * 把遊戲渲染成訊息內容，交由繼承者負責實作
+   */
+  protected abstract renderBody(): DjsTopLevelComponent[];
+
+  /**
+   * 讓機器人的走步，交由支援機器人的遊戲負責實作
+   */
+  protected botMove(_bot: ReadonlyPlayer): DjsMoveOutcome | null {
+    throw new Error("啊你要繼承這個函式告訴我機器人怎麼下啊");
+  }
+
+  /**
+   * 所有控制按鈕（HZG_CTRL_ 開頭），繼承者如有需要可複寫
+   */
+  protected controls(): ButtonBuilder[] {
+    return [
+      new ButtonBuilder()
+        .setCustomId('HZG_CTRL_leave')
+        .setLabel(this.strings.controller.leave)
+        .setStyle(ButtonStyle.Danger)
+    ];
+  }
+
+  /**
+   * 處理離開遊戲以外的控制按鈕互動，這個互動必須被延遲（defer）或回覆（reply）
+   * 繼承時請謹慎使用 await，如果真的有 await 的必要，檢查若在等待期間任何遊戲狀態更新會不會導致任何錯誤
+   * @param action 按鈕 custom_id 中 HZG_CTRL_ 後面接的字串
+   */
+  protected async onControl(interaction: ButtonInteraction, _action: string): Promise<void> {
+    await interaction.deferUpdate().catch(() => {});
+  }
+
+  /**
+   * 遊戲結束時回傳的結束訊息
+   */
+  protected endContent(): string {
+    const messages = this.strings.endMessages;
+    const result = this.game.result;
+    switch (result?.kind) {
+      case "win":
+        return format(messages.win, { player: result.winners.map(p => `<@${p.id}>`).join('、') });
+      case "lose":
+        return messages.lose ?? '';
+      case "draw":
+        return messages.draw ?? '';
+      case "aborted":
+        switch (this.abortReason) {
+          case "idle":
+            return messages.idle;
+          case "deleted":
+            return messages.deleted;
+          case "botBroken":
+            return messages.botBroken ?? '';
+          default:
+            return messages.stopped;
+        }
+      default:
+        return '';
+    }
+  }
+
+  /**
+   * 當任何遊戲狀態更新時，都需要呼叫這個函式
+   * @param notice 顯示在最頂端的最新訊息
+   * @param newTurn 是否需要重設閒置計時器
+   */
+  protected afterChange(notice: string | null | undefined, newTurn: boolean): void {
+    this.notice = notice ?? null;
+    this.render();
+
+    if (this.game.phase === "ended") {
+      void this.finish();
+    }
+    else if (newTurn) {
+      this.beginTurn();
+    }
+  }
+
+
+  /**
+   * 發送遊戲的主訊息
+   * @returns 主訊息本人
+   */
+  private async send(): Promise<Message> {
+    const payload = { components: this.getComponents(), flags: MessageFlags.IsComponentsV2 as const };
 
     if ('editReply' in this.source) {
-      if (!this.source.inCachedGuild()) { // type guard
-        throw new Error("The guild is not cached.");
-      }
-      if (!this.source.deferred) {
+      if (!this.source.deferred && !this.source.replied) {
         await this.source.deferReply();
       }
-
-      this.mainMessage = await this.source.editReply({ content: main.content, components: main.components });
-      this.subMessage = sub ? (await this.source.followUp({ content: sub.content, components: sub.components })) : this.mainMessage;
+      return await this.source.editReply(payload);
     }
-    else {
-      this.mainMessage = await this.channel.send({ content: main.content, components: main.components });
-      this.subMessage = sub ? (await this.mainMessage.reply({ content: sub.content, components: sub.components })) : this.mainMessage;
-    }
-
-    this.controllerCollector = this.subMessage.createMessageComponentCollector({
-      componentType: ComponentType.Button, 
-      filter: (i: ButtonInteraction): boolean => {
-        return i.customId.startsWith("HZG_CTRL") && this.game.playerManager.ids.includes(i.user.id);
-      }
-    });
+    return await this.channel.send(payload);
   }
 
-  // main logic
-  protected async run(nowPlayer: Player): Promise<void> {
-    let result: DjsInputResult;
-    if (nowPlayer.bot) {
-      result = await this.botMove(nowPlayer);
-    }
-    else {
-      const input = await this.getInput();
-
-      if (nowPlayer.status.now === "LEFT") {
-        result = { content: format(this.strings.playerLeft, { player: nowPlayer.username }) };
-      }
-      else if (input === null) {
-        result = this.idleToDo(nowPlayer);
-      }
-      else {
-        result = this.playToDo(nowPlayer, input);
-      }
-    }
-
-    result = await this.update(result);
-    if (result.endStatus) {
-      await this.end(result.endStatus);
-    }
-  }
-
-  async start(): Promise<void> {
-    if (this.mainMessage === undefined || this.subMessage === undefined || this.controllerCollector === undefined) {
-      throw new Error("The game has not been initialized yet.");
-    }
-
-    this.controllerCollector.on('collect', this.ctrlCollected);
-
-    let nowPlayer: Player = this.game.playerManager.nowPlayer;
-    while (this.game.ongoing && this.game.playerManager.alive) {
-      nowPlayer = this.game.playerManager.nowPlayer;
-      await this.run(nowPlayer);
-    }
-
-    this.controllerCollector.stop();
-
-    if (this.game.ongoing) {
-      switch (nowPlayer.status.now) {
-        case "IDLE":
-          return this.end("IDLE");
-        case "DELETED":
-          return this.end("DELETED");
-        default:
-          return this.end("STOPPED");
-      }
-    }
-  }
-
-  async conclude(): Promise<void> {
-    if (this.mainMessage === undefined || this.subMessage === undefined || this.controllerCollector === undefined) {
-      throw new Error("The game has not been initialized yet.");
-    }
-    if (this.game.ongoing) {
-      throw new Error("The game has not ended yet.");
-    }
-
-    const content = this.getEndContent();
-    const embeds = [this.getEndEmbed()];
-    await this.mainMessage.reply({ content, embeds }).catch(() => {
-      this.channel?.send({ content, embeds });
-    });
-  }
-
-  getEndEmbed(): EmbedBuilder {
-    if (this.game.duration == null) {
-      throw new Error("The game has not ended yet.");
-    }
-  
-    const message = this.strings.endMessages;
-    const min = ~~(this.game.duration/60000);
-    const sec = fixedDigits(Math.round(this.game.duration/1000) % 60, 2);
-  
-    const embed = new EmbedBuilder()
-      .setAuthor({ name: format(message.gameStats.header, { game: this.strings.name }), iconURL: this.client.user?.displayAvatarURL() })
-      .setColor(0x000000)
-      .setDescription(format(message.gameStats.message, { min, sec, step: this.game.playerManager.totalSteps }));
-  
-    if (this.game.playerManager.playerCount > 1) {
-      for (const player of this.game.playerManager.players) {
-        const m = ~~(player.time/60000);
-        const s = fixedDigits(Math.round(player.time/1000) % 60, 2);
-        embed.addFields({
-          name: player.username, 
-          value: format(message.playerStats.message, { min: m, sec: s, step: player.steps }), 
-          inline: true
-        });
-      }
-    }
-  
-    return embed;
-  }
-
-
-  protected async ctrlCollected(interaction: ButtonInteraction): Promise<void> {
-    if (interaction.customId === 'HZG_CTRL_leave') {
-      const index = this.game.playerManager.getIndex(interaction.user.id);
-      if (index < 0) return;
-
-      const message = await interaction.deferReply({ fetchReply: true });
-      this.game.playerManager.kick(interaction.user.id);
-      if (interaction.user.id === this.game.playerManager.nowPlayer.id) {
-        this.conveyor.emit('playerLeft');
-      }
-
-      await interaction.editReply({ content: format(this.strings.playerLeft, { player: this.game.playerManager.players[index].username }) });
-      if ('delete' in message) {
-        setTimeout(() => {
-          message.delete().catch(() => {});
-        }, 3e3);
-      }
-    }
-  }
-  
-
-  protected async getInput(): Promise<any> {
-    if (this.mainMessage === undefined || this.subMessage === undefined) {
-      throw new Error("The game has not been initialized yet");
-    }
-
-    // Since awaitMessageComponent() may reject, a must-resolving Promise is needed
-    const promises: Promise<ButtonInteraction | Collection<string, Message> | null>[] = [sleep(this.time, null)];
-
-    promises.push(new Promise(resolve => {
-      this.conveyor.on('playerLeft', () => {
-        resolve(null);
-      });
-    }));
-
-    // button input from sub message
-    promises.push(this.subMessage.awaitMessageComponent({
-      filter: this.buttonFilter,
+  /**
+   * 監聽這則訊息上的按鈕互動，如有需要則監聽所屬頻道上的訊息
+   * @param message 監聽的訊息
+   */
+  private listen(message: Message): void {
+    this.componentCollector = message.createMessageComponentCollector({
       componentType: ComponentType.Button,
-      time: this.time
-    }));
-  
-    // button input from main message
-    if (this.inputMode & 0b10)
-      promises.push(this.mainMessage.awaitMessageComponent({
-        filter: this.buttonFilter,
-        componentType: ComponentType.Button,
-        time: this.time
-      }));
-  
-    // message input from same channel
-    if ((this.inputMode & 0b01) && this.source.channel)
-      promises.push(this.channel.awaitMessages({
-        filter: this.messageFilter,
-        max: 1,
-        time: this.time
-      }));
-  
-    const input = await Promise.any(promises);
-    this.conveyor.removeAllListeners('playerLeft');
+      filter: i => i.customId.startsWith('HZG_')
+    });
 
-    if (input == null) {
-      return null;
-    }
-    if ('customId' in input) {
-      await input.deferUpdate();
-      return input.customId;
-    }
+    this.componentCollector.on('collect', i => this.onButton(i));
+    this.componentCollector.on('end', (_, reason) => {
+      // 當訊息、頻道或伺服器直接被刪掉，discord.js 就會直接把收集器關掉
+      if (reason !== 'gameEnded' && this.game.phase === "ongoing") {
+        this.abort("deleted");
+      }
+    });
 
-    const message = input.first();
-    if (!message) {
-      return null;
+    if (this.acceptsMessages) {
+      this.messageCollector = this.channel.createMessageCollector({
+        filter: m => this.game.phase === "ongoing" && this.game.isTurnOf(m.author.id)
+      });
+      this.messageCollector.on('collect', m => this.onMessage(m));
     }
-    await message.delete().catch(() => {});
-    return message.content;
   }
+
+  /**
+   * 重置閒置計時器
+   * 如果本回合輪到機器人，機器人會在 botDelayMs 毫秒後開始思考
+   * 如果本回合輪到真人，則重新設定閒置計時器
+   */
+  private beginTurn(): void {
+    this.clearTurnTimer();
+
+    const player = this.game.players.current;
+    if (player.bot) {
+      this.turnTimer = setTimeout(() => {
+        if (this.game.phase !== "ongoing") return;
+
+        let outcome: DjsMoveOutcome | null = null;
+        try {
+          outcome = this.botMove(player);
+        } catch (error) {
+          this.client.logger.error(error as Error);
+        }
+
+        if (!outcome) this.abort("botBroken");
+        else this.afterChange(outcome.notice, true);
+      }, this.botDelayMs);
+    }
+    else {
+      // 此計時器會在下次呼叫 beginTurn 時被清除
+      this.turnTimer = setTimeout(() => {
+        if (this.game.phase !== "ongoing" || !this.game.isTurnOf(player.id)) return;
+        this.leave(player, "idle");
+      }, this.idleTimeMs);
+    }
+  }
+
+  private onButton(interaction: ButtonInteraction): void {
+    if (this.game.phase !== "ongoing") {
+      void interaction.deferUpdate().catch(() => {});
+      return;
+    }
+
+    if (interaction.customId.startsWith('HZG_CTRL_')) {
+      const action = interaction.customId.slice('HZG_CTRL_'.length);
+
+      // 所有遊戲都會有離開的控制選項，因此直接統一在這裡控制
+      if (action === 'leave') {
+        // 此處刻意不 await 避免 this.game.phase 在這期間更新成 "ended"，導致 this.leave() 報錯
+        void interaction.deferUpdate().catch(() => {});
+
+        const player = this.findLivePlayer(interaction.user.id);
+        if (player) this.leave(player, "left");
+        return;
+      }
+
+      // 如果有其他控制選項就交給 onControl 處理
+      void this.onControl(interaction, action);
+      return;
+    }
+
+    const player = this.game.players.current;
+    const outcome = this.game.isTurnOf(interaction.user.id)
+      ? this.applyInput(interaction.customId.slice('HZG_PLAY_'.length), player)
+      : null;
+
+    // 此處刻意不 await 避免在這期間玩家被判閒置，但玩家的操作卻已經透過 applyInput() 生效了
+    void interaction.deferUpdate().catch(() => {});
+    if (outcome) {
+      this.afterChange(outcome.notice, true);
+    }
+  }
+
+  private onMessage(message: Message): void {
+    if (this.game.phase !== "ongoing" || !this.game.isTurnOf(message.author.id)) return;
+
+    const outcome = this.applyInput(message.content, this.game.players.current);
+    if (!outcome) return;
+
+    message.delete().catch(() => {});
+    this.afterChange(outcome.notice, true);
+  }
+
+  private leave(player: ReadonlyPlayer, reason: PlayerAbortReason): void {
+    const wasCurrent = this.game.isTurnOf(player.id);
+    this.abortReason = reason;
+    this.game.leave(player.id);
+
+    const notice = reason === "idle" && this.strings.playerIdle ? this.strings.playerIdle : this.strings.playerLeft;
+    this.afterChange(format(notice, { player: removeMd(player.username) }), wasCurrent);
+  }
+
+  private abort(reason: ErrorAbortReason): void {
+    if (this.game.phase !== "ended") {
+      this.game.abort();
+    }
+
+    this.abortReason = reason;
+    this.render();
+    void this.finish();
+  }
+
+  /**
+   * 關閉所有收集器並結束遊戲
+   */
+  private async finish(): Promise<void> {
+    this.clearTurnTimer();
+    this.componentCollector?.stop('gameEnded');
+    this.messageCollector?.stop('gameEnded');
+
+    await this.renderQueue;
+    this.resolveEnded();
+  }
+
+  private clearTurnTimer(): void {
+    if (this.turnTimer) {
+      clearTimeout(this.turnTimer);
+      this.turnTimer = null;
+    }
+  }
+
+  private findLivePlayer(id: string): ReadonlyPlayer | null {
+    return this.game.players.list.find(p => p.id === id && p.alive) ?? null;
+  }
+
+  /**
+   * 更新主訊息的內容，更新會被排程在 renderQueue 上
+   */
+  private render(): void {
+    if (this.abortReason === "deleted") return;
+
+    const components = this.getComponents();
+    this.renderQueue = this.renderQueue.then(async () => {
+      if (!this.mainMessage || this.abortReason === "deleted") return;
+      await this.mainMessage.edit({ components }).catch(() => {
+        if (this.game.phase === "ongoing") {
+          this.abort("deleted");
+        }
+        else {
+          this.abortReason = "deleted";
+        }
+      });
+    });
+  }
+
+  private getComponents(): DjsTopLevelComponent[] {
+    const components: DjsTopLevelComponent[] = [];
+
+    if (this.notice) {
+      components.push(new TextDisplayBuilder().setContent("> " + this.notice));
+    }
+    components.push(...this.renderBody());
+    if (this.game.phase === "ongoing") {
+      components.push(new ActionRowBuilder<ButtonBuilder>().addComponents(this.controls()));
+    }
+
+    return components;
+  }
+
+  private async conclude(): Promise<void> {
+    const payload = {
+      components: [new TextDisplayBuilder().setContent(this.endContent() || '\u200b'), this.renderStats()],
+      flags: MessageFlags.IsComponentsV2
+    } as const;
+
+    const replied = this.mainMessage && this.abortReason !== "deleted"
+      ? await this.mainMessage.reply(payload).then(() => true, () => false)
+      : false;
+    if (!replied) {
+      await this.channel.send(payload).catch(() => {});
+    }
+  }
+
+  private renderStats(): ContainerBuilder {
+    const messages = this.strings.endMessages;
+    const duration = this.game.duration ?? 0;
+    const players = this.game.players;
+
+    const container = new ContainerBuilder().addTextDisplayComponents(text => text.setContent(
+      `### ${format(messages.gameStats.header, { game: this.strings.name })}\n` +
+      format(messages.gameStats.message, { ...formatTime(duration), step: players.totalSteps })
+    ));
+
+    if (players.count > 1) {
+      container
+        .addSeparatorComponents(separator => separator)
+        .addTextDisplayComponents(text => text.setContent(
+          players.list
+            .map(p => `**${removeMd(p.username)}**\n${format(messages.playerStats.message, { ...formatTime(p.timeMs), step: p.steps })}`)
+            .join('\n\n')
+        ));
+    }
+
+    return container;
+  }
+}
+
+function formatTime(ms: number): { min: number, sec: string } {
+  const s = Math.round(ms / 1000);
+  return {
+    min: Math.floor(s / 60),
+    sec: fixedDigits(s % 60, 2)
+  };
 }
