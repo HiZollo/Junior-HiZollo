@@ -17,8 +17,7 @@ export interface DjsBigTwoOptions extends DjsGameWrapperOptions, BigTwoOptions {
 }
 
 export interface DjsBullsAndCowsOptions extends DjsGameWrapperOptions, BullsAndCowsOptions {
-  hardMode?: boolean, 
-  strings?: BullsAndCowsStrings
+  hardMode?: boolean
 }
 
 export interface DjsChessOptions extends DjsGameWrapperOptions, ChessOptions {
@@ -63,10 +62,7 @@ export interface DjsInputResult {
 export interface GameStrings {
   name: string,
   playerLeft: string,
-  /**
-   * Shown when a player leaves because they were idle for too long. Falls back to `playerLeft`.
-   */
-  playerIdle?: string,
+  playerIdle: string,
   controller: ControllerStrings,
   endMessages: EndMessageStrings
 }

@@ -327,7 +327,7 @@ export abstract class DjsGameWrapper<G extends Game = Game, S extends GameString
     this.abortReason = reason;
     this.game.leave(player.id);
 
-    const notice = reason === "idle" && this.strings.playerIdle ? this.strings.playerIdle : this.strings.playerLeft;
+    const notice = reason === "idle" ? this.strings.playerIdle : this.strings.playerLeft;
     this.afterChange(format(notice, { player: removeMd(player.username) }), wasCurrent);
   }
 

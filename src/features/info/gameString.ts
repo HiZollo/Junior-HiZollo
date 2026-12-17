@@ -37,6 +37,7 @@ export default {
     "cardsLeft": "<player>：還剩 <number> 張牌", 
     "openCards": "<player>：[<cards>]", 
     "playerLeft": "<player> 已離開遊戲", 
+    "playerIdle": "<player> 閒置過久而自動跳過", 
     "controller": {
       "cards": "顯示手牌", 
       "leave": "離開遊戲"
@@ -60,6 +61,7 @@ export default {
     "initial": "<player>，請猜測一個數字",
     "query": "`<query>` 得出的結果是：`<a>A<b>B`",
     "playerLeft": "<player> 已離開遊戲", 
+    "playerIdle": "<player> 閒置過久，已自動離開遊戲", 
     "controller": {
       "leave": "離開遊戲"
     },
