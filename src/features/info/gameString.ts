@@ -298,6 +298,7 @@ export default {
   "tofe": {
     "name": "2048",
     "playerLeft": "<player> 已離開遊戲", 
+    "playerIdle": "<player> 閒置過久，已自動離開遊戲", 
     "score": "分數：<score>", 
     "controller": {
       "up": "⬆️", 

@@ -1,15 +1,10 @@
-import { ActionRowBuilder, CommandInteraction, Message, MessageActionRowComponentBuilder } from "discord.js"
+import { CommandInteraction, Message } from "discord.js";
 import { BigTwoOptions, BullsAndCowsOptions, ChessOptions, FinalCodeOptions, FlipTripOptions, GomokuOptions, LightsUpOptions, TicTacToeOptions, TofeOptions } from "@hizollo/games";
 
 export interface DjsGameWrapperOptions {
   source: CommandInteraction | Message, 
   idleTimeMs?: number, 
   botDelayMs?: number
-}
-
-export interface DjsGameInitializeMessageOptions {
-  content: string, 
-  components: ActionRowBuilder<MessageActionRowComponentBuilder>[]
 }
 
 export interface DjsBigTwoOptions extends DjsGameWrapperOptions, BigTwoOptions {}
@@ -41,12 +36,6 @@ export interface DjsTofeOptions extends DjsGameWrapperOptions, TofeOptions {}
 export interface DjsMoveOutcome {
   notice?: string,
   newTurn?: boolean
-}
-
-export interface DjsInputResult {
-  components?: ActionRowBuilder<MessageActionRowComponentBuilder>[], 
-  content?: string, 
-  endStatus?: string
 }
 
 export interface GameStrings {
