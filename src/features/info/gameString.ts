@@ -213,11 +213,14 @@ export default {
     "corner": "🔹",
     "previous": {
       "move": "上一手 <player> 下在 `<col><row>` 的位置",
-      "idle": "<player> 錯過了他的回合",
-      "leaving": "<player> 想要結束這場遊戲"
+    },
+    "rejected": {
+      "outOfBoard": "<player>，`<col><row>` 根本不在棋盤上，你要不要去做視力檢查",
+      "occupied": "<player>，`<col><row>` 上已經有棋子了，我們不是在玩軍儀"
     },
     "nowPlayer": "現在輪到 <player>（<symbol>）了",
     "playerLeft": "<player> 已離開遊戲", 
+    "playerIdle": "<player> 閒置過久，已自動離開遊戲", 
     "controller": {
       "leave": "離開遊戲"
     },

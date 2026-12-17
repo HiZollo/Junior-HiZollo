@@ -102,6 +102,7 @@ export interface GomokuStrings extends GameStrings {
   grid: string, 
   corner: string, 
   previous: GomokuPreviousStrings, 
+  rejected: GomokuRejectedStrings, 
   nowPlayer: string, 
   endMessages: GomokuEndMessageStrings
 }
@@ -224,8 +225,12 @@ export interface FinalCodePreviousStrings {
 }
 
 export interface GomokuPreviousStrings {
-  move: string, 
-  idle: string
+  move: string
+}
+
+export interface GomokuRejectedStrings {
+  outOfBoard: string, 
+  occupied: string
 }
 
 
