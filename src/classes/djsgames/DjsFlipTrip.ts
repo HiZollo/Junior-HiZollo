@@ -1,152 +1,73 @@
-import { ButtonInteraction, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
-import { FlipTrip, Player } from '@hizollo/games';
-import { DjsGameWrapper } from './DjsGameWrapper';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, TextDisplayBuilder } from 'discord.js';
+import { FlipTrip } from '@hizollo/games';
+import { DjsGameWrapper, DjsTopLevelComponent } from './DjsGameWrapper';
 import gameString from '../../features/info/gameString';
 import format from '../../features/utils/format';
-import { DjsFlipTripOptions, DjsInputResult, FlipTripStrings } from '../../typings/game';
+import { DjsFlipTripOptions, DjsMoveOutcome, FlipTripStrings } from '../../typings/game';
 
 const MAX_BUTTON_PER_ROW = 5;
 
-export class DjsFlipTrip extends DjsGameWrapper {
-  public strings: FlipTripStrings;
-
-  protected game: FlipTrip;
-  protected inputMode: number;
-  protected boardButtons: ActionRowBuilder<ButtonBuilder>[];
-
-  
-  constructor({ players, boardSize, source, time }: DjsFlipTripOptions) {
-    super({ source, time });
-    this.game = new FlipTrip({ players, boardSize });
-
-    this.strings = gameString.flipTrip;
-
-    this.inputMode = 0b10;
-    this.buttonFilter = this.buttonFilter.bind(this);
-    this.messageFilter = this.messageFilter.bind(this);
-
-    this.boardButtons = [];
+export class DjsFlipTrip extends DjsGameWrapper<FlipTrip, FlipTripStrings> {
+  constructor({ players, boardSize, ...options }: DjsFlipTripOptions) {
+    super(options, new FlipTrip({ players, boardSize }), gameString.flipTrip);
   }
 
-  async initialize(): Promise<void> {
-    for (let i = 0; i < this.game.boardSize; i++) {
-      if (i % MAX_BUTTON_PER_ROW === 0) {
-        this.boardButtons.push(new ActionRowBuilder<ButtonBuilder>());
-      }
-      this.boardButtons[~~(i / MAX_BUTTON_PER_ROW)].addComponents(
-        new ButtonBuilder()
-          .setCustomId(`HZG_PLAY_${this.game.boardSize - 1 - i}`)
-          .setLabel(`${this.game.boardSize - i}`)
-          .setStyle(ButtonStyle.Primary)
-      );
-    }
+  protected applyInput(input: string): DjsMoveOutcome | null {
+    if (!/^\d+$/.test(input)) return null;
+    return this.game.flip(+input).error ? null : {};
+  }
 
-    const components = [
-      ...this.boardButtons, 
-      new ActionRowBuilder<ButtonBuilder>().addComponents(
-        new ButtonBuilder()
-          .setCustomId('HZG_CTRL_leave')
-          .setLabel(this.strings.controller.leave)
-          .setStyle(ButtonStyle.Danger)
-      )
+  protected endContent(): string {
+    const messages = this.strings.endMessages;
+    const result = this.game.result;
+    switch (result?.kind) {
+      case "win":
+        return format(messages.win, { player: `<@${result.winners[0].id}>`, size: this.game.boardSize });
+      case "lose":
+        return format(messages.lose, {
+          player: `<@${this.game.players.list[0].id}>`,
+          state: this.pieces(),
+          perm: this.game.appearedStates.filter(state => !state).length
+        });
+      default:
+        return super.endContent();
+    }
+  }
+
+  protected renderBody(): DjsTopLevelComponent[] {
+    const components: DjsTopLevelComponent[] = [
+      new TextDisplayBuilder().setContent(this.numbers() + '\n' + this.pieces())
     ];
 
-    await super.initialize({ content: this.boardContent, components });
-  }
-
-  getEndContent(): string {
-    const message = this.strings.endMessages;
-    switch (this.game.status.now) {
-      case "WIN":
-        return format(message.win, { player: `<@${this.winner?.id}>`, size: this.game.boardSize });
-      case "LOSE":
-        return format(message.lose, { player: `<@${this.loser?.id}>`, state: this.pieces, perm: this.game.permutationCount - this.game.playerManager.totalSteps });
-      case "IDLE":
-        return message.idle;
-      case "STOPPED":
-        return message.stopped;
-      case "DELETED":
-        return message.deleted;
-      default:
-        return '';
-    }
-  }
-
-
-  protected buttonFilter(i: ButtonInteraction): boolean {
-    return i.customId.startsWith("HZG_PLAY") && i.user.id === this.game.playerManager.nowPlayer.id;
-  }
-
-  protected messageFilter(): boolean {
-    return false;
-  }
-
-  protected idleToDo(nowPlayer: Player): DjsInputResult {
-    nowPlayer.status.set("IDLE");
-    return {
-      content: this.boardContent, 
-    };
-  }
-
-  protected playToDo(nowPlayer: Player, input: string): DjsInputResult {
-    const args = input.split('_');
-    let endStatus = "";
-    
-    nowPlayer.status.set("PLAYING");
-    nowPlayer.addStep();
-
-    const legal = this.game.flip(parseInt(args[2], 10));
-
-    if (!legal) {
-      this.loser = nowPlayer;
-      endStatus = "LOSE";
-    }
-    else if (this.game.win()) {
-      this.winner = nowPlayer;
-      endStatus = "WIN";
+    if (this.game.phase !== "ongoing") {
+      return components;
     }
 
-    return {
-      content: this.boardContent, 
-      endStatus: endStatus
-    };
-  }
-
-  protected async botMove(): Promise<DjsInputResult> {
-    throw new Error("Bots are not allowed in this game.");
-  }
-
-  protected async update(result: DjsInputResult): Promise<DjsInputResult> {
-    if (!this.mainMessage) {
-      throw new Error("The main message of the game is invalid.");
+    const size = this.game.boardSize;
+    for (let start = 0; start < size; start += MAX_BUTTON_PER_ROW) {
+      const row = new ActionRowBuilder<ButtonBuilder>();
+      for (let i = start; i < Math.min(start + MAX_BUTTON_PER_ROW, size); i++) {
+        row.addComponents(new ButtonBuilder()
+          .setCustomId(`HZG_PLAY_${size - 1 - i}`)
+          .setLabel(`${size - i}`)
+          .setStyle(ButtonStyle.Primary)
+        );
+      }
+      components.push(row);
     }
 
-    this.game.playerManager.next();
-    await this.mainMessage.edit(result).catch(() => {
-      result.endStatus = "DELETED";
-    });
+    return components;
+  }
+
+  private numbers(): string {
+    let result = '';
+    for (let i = this.game.boardSize - 1; i >= 0; i--) {
+      result += this.strings.numbers[i];
+    }
     return result;
   }
 
-  protected async end(status: string): Promise<void> {
-    this.game.end(status);
-
-    await this.mainMessage?.edit({ components: [] }).catch(() => {});
-  }
-
-
-  private get boardContent(): string {
-    let boardContent = '';
-    for (let i = this.game.boardSize - 1; i >= 0; i--) {
-      boardContent += this.strings.numbers[i];
-    }
-    boardContent += '\n';
-    boardContent += this.pieces;
-
-    return boardContent;
-  }
-
-  private get pieces() {
+  private pieces(): string {
     let result = '';
     for (let i = this.game.boardSize - 1; i >= 0; i--) {
       result += this.strings.pieces[(this.game.state & (1 << i)) ? 1 : 0];

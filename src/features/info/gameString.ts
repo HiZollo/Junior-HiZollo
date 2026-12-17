@@ -158,6 +158,7 @@ export default {
     "numbers": ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"],
     "pieces": ["⚪", "⚫"],
     "playerLeft": "<player> 已離開遊戲", 
+    "playerIdle": "<player> 閒置過久，已自動離開遊戲", 
     "controller": {
       "leave": "離開遊戲"
     },

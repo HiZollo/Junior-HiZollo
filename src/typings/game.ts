@@ -12,38 +12,25 @@ export interface DjsGameInitializeMessageOptions {
   components: ActionRowBuilder<MessageActionRowComponentBuilder>[]
 }
 
-export interface DjsBigTwoOptions extends DjsGameWrapperOptions, BigTwoOptions {
-  strings?: BigTwoStrings
-}
+export interface DjsBigTwoOptions extends DjsGameWrapperOptions, BigTwoOptions {}
 
 export interface DjsBullsAndCowsOptions extends DjsGameWrapperOptions, BullsAndCowsOptions {
   hardMode?: boolean
 }
 
-export interface DjsChessOptions extends DjsGameWrapperOptions, ChessOptions {
-}
+export interface DjsChessOptions extends DjsGameWrapperOptions, ChessOptions {}
 
-export interface DjsFinalCodeOptions extends DjsGameWrapperOptions, FinalCodeOptions {
-  strings?: FinalCodeStrings
-}
+export interface DjsFinalCodeOptions extends DjsGameWrapperOptions, FinalCodeOptions {}
 
-export interface DjsFlipTripOptions extends DjsGameWrapperOptions, FlipTripOptions {
-  strings?: FlipTripStrings
-}
+export interface DjsFlipTripOptions extends DjsGameWrapperOptions, FlipTripOptions {}
 
-export interface DjsGomokuOptions extends DjsGameWrapperOptions, GomokuOptions {
-  strings?: GomokuStrings
-}
+export interface DjsGomokuOptions extends DjsGameWrapperOptions, GomokuOptions {}
 
-export interface DjsLightsUpOptions extends DjsGameWrapperOptions, LightsUpOptions {
-  strings?: LightsUpStrings
-}
+export interface DjsLightsUpOptions extends DjsGameWrapperOptions, LightsUpOptions {}
 
 export interface DjsTicTacToeOptions extends DjsGameWrapperOptions, TicTacToeOptions {}
 
-export interface DjsTofeOptions extends DjsGameWrapperOptions, TofeOptions {
-  strings?: TofeStrings
-}
+export interface DjsTofeOptions extends DjsGameWrapperOptions, TofeOptions {}
 
 /**
  * What a move did, as the wrapper needs to know.
