@@ -128,19 +128,19 @@ export default {
   "finalCode": {
     "name": "終極密碼",
     "previous": {
-      "tooSmall": "<query> 太小了",
-      "tooLarge": "<query> 太大了", 
-      "idle": "<player> 錯過了他的回合",
-      "leaving": "<player> 想要結束這場遊戲"
+      "tooSmall": "<player> 剛剛猜了 <query> 但太小了",
+      "tooLarge": "<player> 剛剛猜了 <query> 但太大了", 
     },
     "interval": "現在終極密碼落在 <min> 和 <max> 之間",
     "nowPlayer": "現在輪到 <player> 了",
     "playerLeft": "<player> 已離開遊戲", 
+    "playerIdle": "<player> 閒置過久，已自動離開遊戲", 
     "controller": {
       "leave": "離開遊戲"
     },
     "endMessages": {
       "win": "<player>，你猜到終極密碼 <answer> 了！",
+      "lastPlayer": "其他人好像都已經離開，那只好判 <player> 獲勝了，對了這局的終極密碼是 <answer>",
       "idle": "遊戲已因閒置過久而自動停止",
       "stopped": "遊戲已因玩家要求而停止",
       "deleted": "等等，訊息呢？訊息不見我要怎麼跟你講太大太小啊？",

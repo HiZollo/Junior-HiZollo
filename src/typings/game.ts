@@ -99,7 +99,8 @@ export interface ChessStrings extends GameStrings {
 export interface FinalCodeStrings extends GameStrings {
   previous: FinalCodePreviousStrings, 
   interval: string, 
-  nowPlayer: string
+  nowPlayer: string, 
+  endMessages: FinalCodeEndMessageStrings
 }
 
 export interface FlipTripStrings extends GameStrings {
@@ -180,6 +181,10 @@ export interface ChessEndMessageStrings extends EndMessageStrings {
   draws: ChessDrawStrings
 }
 
+export interface FinalCodeEndMessageStrings extends EndMessageStrings {
+  lastPlayer: string
+}
+
 export interface FlipTripEndMessageStrings extends EndMessageStrings {
   lose: string
 }
@@ -228,8 +233,7 @@ export interface ChessDrawStrings {
 
 export interface FinalCodePreviousStrings {
   tooSmall: string, 
-  tooLarge: string, 
-  idle: string
+  tooLarge: string
 }
 
 export interface GomokuPreviousStrings {
