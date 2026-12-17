@@ -244,6 +244,7 @@ export default {
     "answerSymbols": ["🔴", "🟡"],
     "currentAnswer": "以下是這個燈泡盤面的答案：\n<answer>",
     "playerLeft": "<player> 已離開遊戲", 
+    "playerIdle": "<player> 閒置過久，已自動離開遊戲", 
     "controller": {
       "answer": "查看答案",
       "leave": "離開遊戲"
