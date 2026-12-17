@@ -24,7 +24,7 @@ import { Command } from "../classes/Command";
 import { Source } from "../classes/Source";
 import { CommandOptionType, CommandType } from "../typings/enums";
 
-const symbols = ['🔵', '🔴', '🟢'];
+const symbols = ['⚪', '⚫'];
 
 export default class Chess extends Command<[GuildMember, GuildMember]> {
   constructor() {
@@ -32,9 +32,6 @@ export default class Chess extends Command<[GuildMember, GuildMember]> {
       type: CommandType.MultiPlayerGame, 
       name: 'chess', 
       description: '開啟一場西洋棋遊戲', 
-      extraDescription:
-        `**遊戲規則：**\n`+
-        `TODO`,
       options: [{
         type: ApplicationCommandOptionType.User, 
         parseAs: CommandOptionType.Member, 
@@ -43,7 +40,7 @@ export default class Chess extends Command<[GuildMember, GuildMember]> {
         required: true
       }], 
       permissions: {
-        bot: [PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages, PermissionFlagsBits.UseExternalEmojis, PermissionFlagsBits.ViewChannel]
+        bot: [PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ViewChannel]
       },
     });
   }
@@ -73,11 +70,9 @@ export default class Chess extends Command<[GuildMember, GuildMember]> {
     const game = new DjsChess({
       players: playerOptions, 
       source: source.source, 
-      time: 120e3, 
+      idleTimeMs: 120e3
     });
 
-    await game.initialize();
-    await game.start();
-    await game.conclude();
+    await game.play();
   }
 }

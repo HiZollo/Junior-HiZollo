@@ -48,9 +48,12 @@ export interface DjsTofeOptions extends DjsGameWrapperOptions, TofeOptions {
 /**
  * What a move did, as the wrapper needs to know.
  * - `notice`: a line describing the move, shown above the game
+ * - `newTurn`: whether the input moved the game on to a new turn, which restarts the turn timer; defaults to `true`.
+ *   Set it to `false` to only show the notice, e.g. to tell the player why their input was rejected.
  */
 export interface DjsMoveOutcome {
-  notice?: string
+  notice?: string,
+  newTurn?: boolean
 }
 
 export interface DjsInputResult {
@@ -84,6 +87,13 @@ export interface BigTwoStrings extends GameStrings {
 export interface BullsAndCowsStrings extends GameStrings {
   initial: string, 
   query: string
+}
+
+export interface ChessStrings extends GameStrings {
+  previous: ChessPreviousStrings, 
+  rejected: ChessRejectedStrings, 
+  nowPlayer: string, 
+  endMessages: ChessEndMessageStrings
 }
 
 export interface FinalCodeStrings extends GameStrings {
@@ -165,6 +175,11 @@ export interface EndMessageStrings {
   }
 }
 
+export interface ChessEndMessageStrings extends EndMessageStrings {
+  draw: string, 
+  draws: ChessDrawStrings
+}
+
 export interface FlipTripEndMessageStrings extends EndMessageStrings {
   lose: string
 }
@@ -192,6 +207,23 @@ export interface BigTwoPreviousStrings {
   play: string, 
   pass: string, 
   idle: string
+}
+
+export interface ChessPreviousStrings {
+  move: string
+}
+
+export interface ChessRejectedStrings {
+  illegalMove: string, 
+  ambiguousMove: string, 
+  promotionRequired: string
+}
+
+export interface ChessDrawStrings {
+  stalemate: string, 
+  insufficientMaterial: string, 
+  fiftyMove: string, 
+  threefoldRepetition: string
 }
 
 export interface FinalCodePreviousStrings {

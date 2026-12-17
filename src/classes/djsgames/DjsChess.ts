@@ -1,146 +1,86 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Message } from 'discord.js';
-import { Chess, ChessPiece, Player } from '@hizollo/games';
-import { DjsGameWrapper } from './DjsGameWrapper';
+import { TextDisplayBuilder } from 'discord.js';
+import { Chess, ChessNotationError, ChessPiece, ReadonlyPlayer } from '@hizollo/games';
+import { DjsGameWrapper, DjsTopLevelComponent } from './DjsGameWrapper';
 import gameString from '../../features/info/gameString';
 import format from '../../features/utils/format';
-import { DjsChessOptions, DjsInputResult, GameStrings } from '../../typings/game';
+import removeMd from '../../features/utils/removeMd';
+import { ChessRejectedStrings, ChessStrings, DjsChessOptions, DjsMoveOutcome } from '../../typings/game';
 
-export class DjsChess extends DjsGameWrapper {
-  protected game: Chess;
-  protected inputMode: number;
+const REJECTED_KEYS: Record<Exclude<ChessNotationError, "InvalidNotation">, keyof ChessRejectedStrings> = {
+  IllegalMove: "illegalMove",
+  AmbiguousMove: "ambiguousMove",
+  PromotionRequired: "promotionRequired"
+};
 
-  public strings: GameStrings;
-  
-  constructor({ players, source, time }: DjsChessOptions) {
-    super({ source, time });
-    this.game = new Chess({ players });
+export class DjsChess extends DjsGameWrapper<Chess, ChessStrings> {
+  protected readonly acceptsMessages: boolean = true;
 
-    this.strings = gameString.chess;
+  private lastMoveNotice: string | null = null;
 
-    this.inputMode = 0b01;
-    this.buttonFilter = this.buttonFilter.bind(this);
-    this.messageFilter = this.messageFilter.bind(this);
+  constructor({ players, ...options }: DjsChessOptions) {
+    super(options, new Chess({ players }), gameString.chess);
   }
 
-  async initialize(): Promise<void> {
-    const player = this.game.playerManager.nowPlayer;
-    const content = format(gameString.chess.nowPlayer, { player: `<@${player.id}>`, symbol: player.symbol });
-    const components = [new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder()
-        .setCustomId('HZG_CTRL_leave')
-        .setLabel(this.strings.controller.leave)
-        .setStyle(ButtonStyle.Danger)
-    )];
-    await super.initialize({ content, components });
-    await this.mainMessage?.edit(content + '\n' + this.boardContent);
-  }
+  protected applyInput(input: string, player: ReadonlyPlayer): DjsMoveOutcome | null {
+    const notation = input.trim();
+    const result = this.game.play(notation);
 
-  getEndContent(): string {
-    const message = gameString.chess.endMessages;
-    switch (this.game.status.now) {
-      case "WIN":
-        return format(message.win, { player: `<@${this.winner?.id}>` });
-      case "IDLE":
-        return message.idle;
-      case "DRAW":
-        return message.draw;
-      case "STOPPED":
-        return message.stopped;
-      case "DELETED":
-        return message.deleted;
-      default:
-        return '';
-    }
-  }
-
-
-  protected buttonFilter(): boolean {
-    return false;
-  }
-
-  protected messageFilter(m: Message): boolean {
-    if (m.author.id !== this.game.playerManager.nowPlayer.id) return false;
-    const move = this.game.parseNotation(m.content);
-    return !move.error;
-  }
-
-  protected idleToDo(nowPlayer: Player): DjsInputResult {
-    nowPlayer.status.set("IDLE");
-    return {
-      content: format(gameString.chess.previous.idle, { player: nowPlayer.username }) + '\n', 
-    };
-  }
-
-  protected playToDo(nowPlayer: Player, input: string): DjsInputResult {
-    nowPlayer.status.set("PLAYING");
-    nowPlayer.addStep();
-
-    let endStatus = "";
-    this.game.move(input);
-
-    if (this.game.win()) {
-      this.winner = nowPlayer;
-      endStatus = "WIN";
-    }
-    else if (this.game.draw()) {
-      endStatus = "DRAW";
+    if (!result.error) {
+      this.lastMoveNotice = format(this.strings.previous.move, { player: removeMd(player.username), move: result.san });
+      return { notice: this.lastMoveNotice };
     }
 
-    return {
-      content: format(gameString.chess.previous.move, { player: nowPlayer.username, move: input }) + '\n', 
-      endStatus: endStatus
-    };
-  }
-
-  protected async botMove(): Promise<DjsInputResult> {
-    throw new Error("Bots are not allowed in this game.");
-  }
-
-  protected async update(result: DjsInputResult): Promise<DjsInputResult> {
-    if (!this.mainMessage) {
-      throw new Error("The main message of the game is invalid.");
+    // 有可能只是收到一般的訊息，所以就不報錯
+    if (result.error === "InvalidNotation") {
+      return null;
     }
 
-    this.game.playerManager.next();
-    result.content += format(gameString.chess.nowPlayer, { player: `<@${this.game.playerManager.nowPlayer.id}>`, symbol: this.game.playerManager.nowPlayer.symbol })
-                    + '\n' + this.boardContent;
-    await this.mainMessage.edit(result).catch(() => {
-      result.endStatus = "DELETED";
-    });
-    return result;
+    const rejection = format(this.strings.rejected[REJECTED_KEYS[result.error]], { player: `<@${player.id}>`, move: notation });
+    const notice = this.lastMoveNotice ? `${this.lastMoveNotice}\n${rejection}` : rejection;
+    return { notice, newTurn: false };
   }
 
-  protected async end(status: string): Promise<void> {
-    this.game.end(status);
-
-    await this.mainMessage?.edit({ content: this.boardContent, components: [] }).catch(() => {});
+  protected endContent(): string {
+    const outcome = this.game.outcome;
+    if (this.game.result?.kind === "draw" && outcome && !("winner" in outcome)) {
+      return this.strings.endMessages.draws[outcome.kind];
+    }
+    return super.endContent();
   }
 
+  protected renderBody(): DjsTopLevelComponent[] {
+    const lines: string[] = [];
 
-  private get boardContent(): string {
-    let content = "";
-    for (let i = 0; i < 8; i++) {
-      for (let j = 0; j < 8; j++) {
-        content += this.pieceTable[this.game.board[i][j]];
+    if (this.game.phase === "ongoing") {
+      const player = this.game.players.current;
+      lines.push(format(this.strings.nowPlayer, { player: `<@${player.id}>`, symbol: player.symbol }));
+    }
+    lines.push(this.boardContent());
+
+    return [new TextDisplayBuilder().setContent(lines.join('\n'))];
+  }
+
+  private boardContent(): string {
+    const board = this.game.position.board;
+    const rows: string[] = [];
+
+    for (let rank = 7; rank >= 0; rank--) {
+      let row = '';
+      for (let file = 0; file < 8; file++) {
+        row += pieceToString(board[rank * 8 + file]);
       }
-      content += "\n";
+      rows.push(row);
     }
-    return content;
+    return rows.join('\n');
   }
+}
 
-  private pieceTable: Record<number, string> = {
-    [ChessPiece.WP]: "Ｐ",
-    [ChessPiece.WN]: "Ｎ",
-    [ChessPiece.WB]: "Ｂ",
-    [ChessPiece.WR]: "Ｒ",
-    [ChessPiece.WQ]: "Ｑ",
-    [ChessPiece.WK]: "Ｋ",
-    [ChessPiece.BP]: "ｐ",
-    [ChessPiece.BN]: "ｎ",
-    [ChessPiece.BB]: "ｂ",
-    [ChessPiece.BR]: "ｒ",
-    [ChessPiece.BQ]: "ｑ",
-    [ChessPiece.BK]: "ｋ",
-    [ChessPiece.OO]: "　"
-  };
+const PIECE_TABLE: Record<ChessPiece["type"], string> = {
+  p: "Ｐ", n: "Ｎ", b: "Ｂ", r: "Ｒ", q: "Ｑ", k: "Ｋ"
+};
+
+function pieceToString(piece: ChessPiece | null): string {
+  if (!piece) return "　";
+  const symbol = PIECE_TABLE[piece.type];
+  return piece.color === "w" ? symbol : symbol.toLowerCase();
 }

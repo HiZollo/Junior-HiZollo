@@ -308,7 +308,7 @@ export abstract class DjsGameWrapper<G extends Game = Game, S extends GameString
     // 此處刻意不 await 避免在這期間玩家被判閒置，但玩家的操作卻已經透過 applyInput() 生效了
     void interaction.deferUpdate().catch(() => {});
     if (outcome) {
-      this.afterChange(outcome.notice, true);
+      this.afterChange(outcome.notice, outcome.newTurn ?? true);
     }
   }
 
@@ -319,7 +319,7 @@ export abstract class DjsGameWrapper<G extends Game = Game, S extends GameString
     if (!outcome) return;
 
     message.delete().catch(() => {});
-    this.afterChange(outcome.notice, true);
+    this.afterChange(outcome.notice, outcome.newTurn ?? true);
   }
 
   private leave(player: ReadonlyPlayer, reason: PlayerAbortReason): void {
@@ -389,7 +389,8 @@ export abstract class DjsGameWrapper<G extends Game = Game, S extends GameString
     const components: DjsTopLevelComponent[] = [];
 
     if (this.notice) {
-      components.push(new TextDisplayBuilder().setContent("> " + this.notice));
+      const content = this.notice.split('\n').map(line => "> " + line).join('\n');
+      components.push(new TextDisplayBuilder().setContent(content));
     }
     components.push(...this.renderBody());
     if (this.game.phase === "ongoing") {

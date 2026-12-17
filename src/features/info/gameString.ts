@@ -91,17 +91,28 @@ export default {
     "corner": "🔹",
     "previous": {
       "move": "上一手 <player> 下了 `<move>`",
-      "idle": "<player> 錯過了他的回合",
       "leaving": "<player> 想要結束這場遊戲"
+    },
+    "rejected": {
+      "illegalMove": "<player>，`<move>` 在當前局面下不是合法走步",
+      "ambiguousMove": "<player>，場上不只一個棋子可以走 `<move>`，請指定你要移動的是哪一個",
+      "promotionRequired": "<player>，你需要指定小兵抵達底線後要升變的棋子"
     },
     "nowPlayer": "現在輪到 <player>（<symbol>）了",
     "playerLeft": "<player> 已離開遊戲", 
+    "playerIdle": "<player> 閒置過久，已自動離開遊戲", 
     "controller": {
       "leave": "離開遊戲"
     },
     "endMessages": {
       "win": "恭喜 <player> 在這場西洋棋中拿下了勝利",
       "draw": "這場西洋棋最終平手收場，看來兩位勢均力敵呢",
+      "draws": {
+        "stalemate": "這場西洋棋以逼和收場",
+        "insufficientMaterial": "這場西洋棋以子力不足收場",
+        "fiftyMove": "這場西洋棋以五十步規則收場",
+        "threefoldRepetition": "這場西洋棋以三次重複收場"
+      },
       "idle": "遊戲已因閒置過久而自動停止",
       "stopped": "遊戲已因玩家要求而停止",
       "deleted": "等等，棋盤呢？棋盤不見是要怎麼下棋？",
