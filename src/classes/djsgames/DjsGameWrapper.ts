@@ -1,6 +1,6 @@
 import {
   ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, Client, CommandInteraction, ComponentType,
-  ContainerBuilder, InteractionCollector, Message, MessageCollector, MessageFlags, SendableChannels,
+  ContainerBuilder, InteractionCollector, Message, MessageActionRowComponentBuilder, MessageCollector, MessageFlags, SendableChannels,
   SeparatorBuilder, TextDisplayBuilder
 } from 'discord.js';
 import { Game, ReadonlyPlayer } from '@hizollo/games';
@@ -9,28 +9,13 @@ import fixedDigits from '../../features/utils/fixedDigits';
 import format from '../../features/utils/format';
 import removeMd from '../../features/utils/removeMd';
 
-export type DjsTopLevelComponent = ActionRowBuilder<ButtonBuilder> | ContainerBuilder | SeparatorBuilder | TextDisplayBuilder;
+export type DjsTopLevelComponent = ActionRowBuilder<MessageActionRowComponentBuilder> | ContainerBuilder | SeparatorBuilder | TextDisplayBuilder;
 
 type PlayerAbortReason = "idle" | "left";
-type ErrorAbortReason = "deleted" | "botBroken";
+type ErrorAbortReason = "allIdle" | "deleted" | "botBroken";
 export type AbortReason = PlayerAbortReason | ErrorAbortReason;
 
-/**
- * The wrapper is event-driven: it keeps one component collector (and one message collector, if the game
- * takes text input) for the whole game, and a timer for the current turn. Every input, a player leaving,
- * a bot's move or the turn timing out is handled when it happens; the game itself decides what the move
- * does and whose turn is next.
- *
- * Subclasses only need to:
- * - turn an input into a move with `applyInput()`, and a bot's move with `botMove()` if bots are allowed;
- * - draw the game with `renderBody()`;
- * - optionally change the end message with `endContent()`.
- *
- * Button custom ids:
- * - `HZG_PLAY_<input>`: a move; `<input>` is passed to `applyInput()`.
- * - `HZG_CTRL_leave`: the player leaves the game.
- * - `HZG_CTRL_<action>`: any other control, passed to `onControl()`.
- */
+
 export abstract class DjsGameWrapper<G extends Game = Game, S extends GameStrings = GameStrings> {
   public readonly client: Client;
   public readonly channel: SendableChannels;
@@ -51,6 +36,7 @@ export abstract class DjsGameWrapper<G extends Game = Game, S extends GameString
 
   private notice: string | null = null;
   private abortReason: AbortReason | null = null;
+  private idleStreak: number = 0;
   private resolveEnded: () => void = () => {};
   private readonly ended: Promise<void>;
 
@@ -133,6 +119,19 @@ export abstract class DjsGameWrapper<G extends Game = Game, S extends GameString
   }
 
   /**
+   * 在遊戲結束時會呼叫此方法，可以用來把子類別自訂的收集器或計時器關掉
+   */
+  protected onFinish(): void {}
+
+  /**
+   * 真人閒置時會呼叫此函式，預設行為是將該玩家踢出遊戲
+   * 如果需要執行其他行動，子類別需要覆寫此函式並回傳非 null 的值
+   */
+  protected skipIdleTurn(_player: ReadonlyPlayer): DjsMoveOutcome | null {
+    return null;
+  }
+
+  /**
    * 遊戲結束時回傳的結束訊息
    */
   protected endContent(): string {
@@ -148,6 +147,7 @@ export abstract class DjsGameWrapper<G extends Game = Game, S extends GameString
       case "aborted":
         switch (this.abortReason) {
           case "idle":
+          case "allIdle":
             return messages.idle;
           case "deleted":
             return messages.deleted;
@@ -167,6 +167,14 @@ export abstract class DjsGameWrapper<G extends Game = Game, S extends GameString
    * @param newTurn 是否需要重設閒置計時器
    */
   protected afterChange(notice: string | null | undefined, newTurn: boolean): void {
+    this.idleStreak = 0;
+    this.refresh(notice, newTurn);
+  }
+
+  /**
+   * 不會重置 idleStreak 的 afterChange()
+   */
+  private refresh(notice: string | null | undefined, newTurn: boolean): void {
     this.notice = notice ?? null;
     this.render();
 
@@ -177,7 +185,6 @@ export abstract class DjsGameWrapper<G extends Game = Game, S extends GameString
       this.beginTurn();
     }
   }
-
 
   /**
    * 發送遊戲的主訊息
@@ -242,14 +249,29 @@ export abstract class DjsGameWrapper<G extends Game = Game, S extends GameString
         }
 
         if (!outcome) this.abort("botBroken");
-        else this.afterChange(outcome.notice, true);
+        else this.refresh(outcome.notice, true);
       }, this.botDelayMs);
     }
     else {
       // 此計時器會在下次呼叫 beginTurn 時被清除
       this.turnTimer = setTimeout(() => {
         if (this.game.phase !== "ongoing" || !this.game.isTurnOf(player.id)) return;
-        this.leave(player, "idle");
+        
+        const outcome = this.skipIdleTurn(player);
+        if (!outcome) {
+          this.leave(player, "idle");
+          return;
+        }
+
+        this.idleStreak++;
+        const liveHumans = this.game.players.list.filter(p => p.alive && !p.bot).length;
+        if (this.idleStreak >= liveHumans) {
+          this.notice = outcome.notice ?? null;
+          this.abort("allIdle");
+          return;
+        }
+
+        this.refresh(outcome.notice, true);
       }, this.idleTimeMs);
     }
   }
@@ -326,6 +348,7 @@ export abstract class DjsGameWrapper<G extends Game = Game, S extends GameString
     this.clearTurnTimer();
     this.componentCollector?.stop('gameEnded');
     this.messageCollector?.stop('gameEnded');
+    this.onFinish();
 
     await this.renderQueue;
     this.resolveEnded();
