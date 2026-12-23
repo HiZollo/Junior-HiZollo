@@ -27,11 +27,21 @@ export interface DjsTicTacToeOptions extends DjsGameWrapperOptions, TicTacToeOpt
 
 export interface DjsTofeOptions extends DjsGameWrapperOptions, TofeOptions {}
 
+
 /**
- * What a move did, as the wrapper needs to know.
- * - `notice`: a line describing the move, shown above the game
- * - `newTurn`: whether the input moved the game on to a new turn, which restarts the turn timer; defaults to `true`.
- *   Set it to `false` to only show the notice, e.g. to tell the player why their input was rejected.
+ * 附在主訊息上的檔案
+ * - `name`: 檔案名稱
+ * - `data`: 檔愛內容
+ */
+export interface DjsGameFile {
+  name: string,
+  data: Buffer | Promise<Buffer>
+}
+
+/**
+ * 遊戲走了一步之後的結果
+ * - `notice`: 有關此走步的資訊，會顯示在第一行
+ * - `newTurn`: 是否把行棋權交給下一個玩家，預設為 true
  */
 export interface DjsMoveOutcome {
   notice?: string,

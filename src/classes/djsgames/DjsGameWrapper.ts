@@ -1,15 +1,15 @@
 import {
-  ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, Client, CommandInteraction, ComponentType,
-  ContainerBuilder, InteractionCollector, Message, MessageActionRowComponentBuilder, MessageCollector, MessageFlags, SendableChannels,
-  SeparatorBuilder, TextDisplayBuilder
+  ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, Client, CommandInteraction, ComponentType,
+  ContainerBuilder, InteractionCollector, MediaGalleryBuilder, Message, MessageActionRowComponentBuilder, MessageCollector, MessageFlags,
+  SendableChannels, SeparatorBuilder, TextDisplayBuilder
 } from 'discord.js';
 import { Game, ReadonlyPlayer } from '@hizollo/games';
-import { DjsGameWrapperOptions, DjsMoveOutcome, GameStrings } from '../../typings/game';
+import { DjsGameFile, DjsGameWrapperOptions, DjsMoveOutcome, GameStrings } from '../../typings/game';
 import fixedDigits from '../../features/utils/fixedDigits';
 import format from '../../features/utils/format';
 import removeMd from '../../features/utils/removeMd';
 
-export type DjsTopLevelComponent = ActionRowBuilder<MessageActionRowComponentBuilder> | ContainerBuilder | SeparatorBuilder | TextDisplayBuilder;
+export type DjsTopLevelComponent = ActionRowBuilder<MessageActionRowComponentBuilder> | ContainerBuilder | MediaGalleryBuilder | SeparatorBuilder | TextDisplayBuilder;
 
 type PlayerAbortReason = "idle" | "left";
 type ErrorAbortReason = "allIdle" | "deleted" | "botBroken";
@@ -33,6 +33,7 @@ export abstract class DjsGameWrapper<G extends Game = Game, S extends GameString
   private messageCollector: MessageCollector | null = null;
   private turnTimer: NodeJS.Timeout | null = null;
   private renderQueue: Promise<void> = Promise.resolve();
+  private renderPending: boolean = false;
 
   private notice: string | null = null;
   private abortReason: AbortReason | null = null;
@@ -91,7 +92,15 @@ export abstract class DjsGameWrapper<G extends Game = Game, S extends GameString
   protected abstract renderBody(): DjsTopLevelComponent[];
 
   /**
-   * 讓機器人的走步，交由支援機器人的遊戲負責實作
+   * 附在主訊息上的檔案，需要時再複寫即可
+   * 此函數必須是同步函數，但裡面的 data 可以非同步處理
+   */
+  protected renderFiles(): DjsGameFile[] {
+    return [];
+  }
+
+  /**
+   * 機器人的走步，交由支援機器人的遊戲負責實作
    */
   protected botMove(_bot: ReadonlyPlayer): DjsMoveOutcome | null {
     throw new Error("啊你要繼承這個函式告訴我機器人怎麼下啊");
@@ -191,7 +200,7 @@ export abstract class DjsGameWrapper<G extends Game = Game, S extends GameString
    * @returns 主訊息本人
    */
   private async send(): Promise<Message> {
-    const payload = { components: this.getComponents(), flags: MessageFlags.IsComponentsV2 as const };
+    const payload = { ...await this.getPayload(), flags: MessageFlags.IsComponentsV2 as const };
 
     if ('editReply' in this.source) {
       if (!this.source.deferred && !this.source.replied) {
@@ -367,14 +376,21 @@ export abstract class DjsGameWrapper<G extends Game = Game, S extends GameString
 
   /**
    * 更新主訊息的內容，更新會被排程在 renderQueue 上
+   * renderQueue 上至多只會有渲染請求，透過 renderPending 控制
+   * 當渲染正式開始時才會讀取遊戲狀態，因此主訊息一定會維持在最新的狀態
    */
   private render(): void {
-    if (this.abortReason === "deleted") return;
+    if (this.abortReason === "deleted" || this.renderPending) return;
 
-    const components = this.getComponents();
+    this.renderPending = true;
     this.renderQueue = this.renderQueue.then(async () => {
+      this.renderPending = false;
       if (!this.mainMessage || this.abortReason === "deleted") return;
-      await this.mainMessage.edit({ components }).catch(() => {
+
+      const { components, files } = await this.getPayload();
+      // Replace the old attachments with the new ones
+      const attachments = files.length ? { files, attachments: [] } : {};
+      await this.mainMessage.edit({ components, ...attachments }).catch(() => {
         if (this.game.phase === "ongoing") {
           this.abort("deleted");
         }
@@ -383,6 +399,16 @@ export abstract class DjsGameWrapper<G extends Game = Game, S extends GameString
         }
       });
     });
+  }
+
+  private async getPayload(): Promise<{ components: DjsTopLevelComponent[], files: AttachmentBuilder[] }> {
+    const components = this.getComponents();
+    const files = this.renderFiles();
+
+    return {
+      components,
+      files: await Promise.all(files.map(async ({ name, data }) => new AttachmentBuilder(await data, { name })))
+    };
   }
 
   private getComponents(): DjsTopLevelComponent[] {
