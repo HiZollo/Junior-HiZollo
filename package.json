@@ -34,10 +34,11 @@
   "dependencies": {
     "@discordjs/voice": "^0.19.2",
     "@hizollo/calculator": "^1.1.1",
-    "@hizollo/games": "^3.0.0-beta.0",
+    "@hizollo/games": "^3.0.0-beta.1",
     "@hizollo/hzscript": "^1.8.0",
     "@hizollo/hzscript-stdlib": "github:HiZollo/HiZollo-Script-StdLib#stable",
     "@hizollo/osu-api": "^1.2.4",
+    "@napi-rs/canvas": "^1.2.1",
     "discord.js": "^14.28.1",
     "dotenv": "^18.0.9",
     "emoji-regex": "^11.0.0",

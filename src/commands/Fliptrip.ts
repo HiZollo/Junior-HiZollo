@@ -50,7 +50,7 @@ export default class FlipTrip extends Command<[number]> {
         maxValue: 10
       }], 
       permissions: {
-        bot: [PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages]
+        bot: [PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages]
       }
     });
   }
@@ -60,11 +60,9 @@ export default class FlipTrip extends Command<[number]> {
       players: [source.user], 
       boardSize: boardSize ?? 3, 
       source: source.source, 
-      time: 30e3, 
+      idleTimeMs: 30e3
     });
 
-    await game.initialize();
-    await game.start();
-    await game.conclude();
+    await game.play();
   }
 }

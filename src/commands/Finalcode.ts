@@ -34,8 +34,7 @@ export default class FinalCode extends Command<GuildMember[]> {
         `**遊戲規則：**\n`+
         `HiZollo 會產生一個 1 到 1000 之間的終極密碼，而遊戲的目標是猜出這個數字\n`+
         `在每一回合玩家需要給出一個數字，HiZollo 會告訴你這個數字太大還是太小\n`+
-        `每個玩家只有 15 秒的時間給出猜測，只要有人猜出正確的終極密碼，遊戲就會結束\n`+
-        `如果想要停止遊戲，可以按下按鈕來要求停止，只要所有玩家都停止遊戲，遊戲也會結束`,
+        `每個玩家只有 15 秒的時間給出猜測，超過時間就會被踢出遊戲；只要有人猜出正確的終極密碼，遊戲就會結束`,
       aliases: ['fc'], 
       options: [{
         type: ApplicationCommandOptionType.User, 
@@ -46,7 +45,7 @@ export default class FinalCode extends Command<GuildMember[]> {
         repeat: true
       }], 
       permissions: {
-        bot: [PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ViewChannel]
+        bot: [PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ViewChannel]
       }
     });
   }
@@ -65,11 +64,9 @@ export default class FinalCode extends Command<GuildMember[]> {
     const game = new DjsFinalCode({
       players: playerOptions, 
       source: source.source, 
-      time: 15e3, 
+      idleTimeMs: 15e3
     });
 
-    await game.initialize();
-    await game.start();
-    await game.conclude();
+    await game.play();
   }
 }

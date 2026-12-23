@@ -37,6 +37,7 @@ export default {
     "cardsLeft": "<player>：還剩 <number> 張牌", 
     "openCards": "<player>：[<cards>]", 
     "playerLeft": "<player> 已離開遊戲", 
+    "playerIdle": "<player> 閒置過久而自動跳過", 
     "controller": {
       "cards": "顯示手牌", 
       "leave": "離開遊戲"
@@ -60,6 +61,7 @@ export default {
     "initial": "<player>，請猜測一個數字",
     "query": "`<query>` 得出的結果是：`<a>A<b>B`",
     "playerLeft": "<player> 已離開遊戲", 
+    "playerIdle": "<player> 閒置過久，已自動離開遊戲", 
     "controller": {
       "leave": "離開遊戲"
     },
@@ -89,17 +91,28 @@ export default {
     "corner": "🔹",
     "previous": {
       "move": "上一手 <player> 下了 `<move>`",
-      "idle": "<player> 錯過了他的回合",
       "leaving": "<player> 想要結束這場遊戲"
+    },
+    "rejected": {
+      "illegalMove": "<player>，`<move>` 在當前局面下不是合法走步",
+      "ambiguousMove": "<player>，場上不只一個棋子可以走 `<move>`，請指定你要移動的是哪一個",
+      "promotionRequired": "<player>，你需要指定小兵抵達底線後要升變的棋子"
     },
     "nowPlayer": "現在輪到 <player>（<symbol>）了",
     "playerLeft": "<player> 已離開遊戲", 
+    "playerIdle": "<player> 閒置過久，已自動離開遊戲", 
     "controller": {
       "leave": "離開遊戲"
     },
     "endMessages": {
       "win": "恭喜 <player> 在這場西洋棋中拿下了勝利",
       "draw": "這場西洋棋最終平手收場，看來兩位勢均力敵呢",
+      "draws": {
+        "stalemate": "這場西洋棋以逼和收場",
+        "insufficientMaterial": "這場西洋棋以子力不足收場",
+        "fiftyMove": "這場西洋棋以五十步規則收場",
+        "threefoldRepetition": "這場西洋棋以三次重複收場"
+      },
       "idle": "遊戲已因閒置過久而自動停止",
       "stopped": "遊戲已因玩家要求而停止",
       "deleted": "等等，棋盤呢？棋盤不見是要怎麼下棋？",
@@ -115,19 +128,19 @@ export default {
   "finalCode": {
     "name": "終極密碼",
     "previous": {
-      "tooSmall": "<query> 太小了",
-      "tooLarge": "<query> 太大了", 
-      "idle": "<player> 錯過了他的回合",
-      "leaving": "<player> 想要結束這場遊戲"
+      "tooSmall": "<player> 剛剛猜了 <query> 但太小了",
+      "tooLarge": "<player> 剛剛猜了 <query> 但太大了", 
     },
     "interval": "現在終極密碼落在 <min> 和 <max> 之間",
     "nowPlayer": "現在輪到 <player> 了",
     "playerLeft": "<player> 已離開遊戲", 
+    "playerIdle": "<player> 閒置過久，已自動離開遊戲", 
     "controller": {
       "leave": "離開遊戲"
     },
     "endMessages": {
       "win": "<player>，你猜到終極密碼 <answer> 了！",
+      "lastPlayer": "其他人好像都已經離開，那只好判 <player> 獲勝了，對了這局的終極密碼是 <answer>",
       "idle": "遊戲已因閒置過久而自動停止",
       "stopped": "遊戲已因玩家要求而停止",
       "deleted": "等等，訊息呢？訊息不見我要怎麼跟你講太大太小啊？",
@@ -145,6 +158,7 @@ export default {
     "numbers": ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"],
     "pieces": ["⚪", "⚫"],
     "playerLeft": "<player> 已離開遊戲", 
+    "playerIdle": "<player> 閒置過久，已自動離開遊戲", 
     "controller": {
       "leave": "離開遊戲"
     },
@@ -199,11 +213,14 @@ export default {
     "corner": "🔹",
     "previous": {
       "move": "上一手 <player> 下在 `<col><row>` 的位置",
-      "idle": "<player> 錯過了他的回合",
-      "leaving": "<player> 想要結束這場遊戲"
+    },
+    "rejected": {
+      "outOfBoard": "<player>，`<col><row>` 根本不在棋盤上，你要不要去做視力檢查",
+      "occupied": "<player>，`<col><row>` 上已經有棋子了，我們不是在玩軍儀"
     },
     "nowPlayer": "現在輪到 <player>（<symbol>）了",
     "playerLeft": "<player> 已離開遊戲", 
+    "playerIdle": "<player> 閒置過久，已自動離開遊戲", 
     "controller": {
       "leave": "離開遊戲"
     },
@@ -227,6 +244,7 @@ export default {
     "answerSymbols": ["🔴", "🟡"],
     "currentAnswer": "以下是這個燈泡盤面的答案：\n<answer>",
     "playerLeft": "<player> 已離開遊戲", 
+    "playerIdle": "<player> 閒置過久，已自動離開遊戲", 
     "controller": {
       "answer": "查看答案",
       "leave": "離開遊戲"
@@ -255,12 +273,9 @@ export default {
       ["\u200b", "\u200b", "\u200b", "\u200b"],
       ["\u200b", "\u200b", "\u200b", "\u200b"]
     ],
-    "previous": {
-      "idle": "<player> 錯過了他的回合",
-      "leaving": "<player> 想要結束這場遊戲"
-    },
     "nowPlayer": "現在輪到 <player>（<symbol>）了",
     "playerLeft": "<player> 已離開遊戲", 
+    "playerIdle": "<player> 閒置過久，已自動離開遊戲", 
     "controller": {
       "leave": "離開遊戲"
     },
@@ -270,6 +285,7 @@ export default {
       "idle": "遊戲已因閒置過久而自動停止",
       "stopped": "遊戲已因玩家要求而停止",
       "deleted": "等等，棋盤呢？沒有棋盤是要怎麼玩下去？",
+      "botBroken": "HiZollo 好像忘記怎麼玩圈圈叉叉了，如果這個問題一直出現，請使用 /bug 回報給開發者",
       "gameStats": {
         "header": "遊戲數據 - <game>",
         "message": "**總花費時間**：<min>:<sec>\n**總下棋次數**：<step>"
@@ -282,6 +298,7 @@ export default {
   "tofe": {
     "name": "2048",
     "playerLeft": "<player> 已離開遊戲", 
+    "playerIdle": "<player> 閒置過久，已自動離開遊戲", 
     "score": "分數：<score>", 
     "controller": {
       "up": "⬆️", 

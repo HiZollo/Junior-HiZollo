@@ -1,61 +1,57 @@
-import { ActionRowBuilder, CommandInteraction, Message, MessageActionRowComponentBuilder } from "discord.js"
+import { CommandInteraction, Message } from "discord.js";
 import { BigTwoOptions, BullsAndCowsOptions, ChessOptions, FinalCodeOptions, FlipTripOptions, GomokuOptions, LightsUpOptions, TicTacToeOptions, TofeOptions } from "@hizollo/games";
 
 export interface DjsGameWrapperOptions {
   source: CommandInteraction | Message, 
-  time?: number
+  idleTimeMs?: number, 
+  botDelayMs?: number
 }
 
-export interface DjsGameInitializeMessageOptions {
-  content: string, 
-  components: ActionRowBuilder<MessageActionRowComponentBuilder>[]
-}
-
-export interface DjsBigTwoOptions extends DjsGameWrapperOptions, BigTwoOptions {
-  strings?: BigTwoStrings
-}
+export interface DjsBigTwoOptions extends DjsGameWrapperOptions, BigTwoOptions {}
 
 export interface DjsBullsAndCowsOptions extends DjsGameWrapperOptions, BullsAndCowsOptions {
-  hardMode?: boolean, 
-  strings?: BullsAndCowsStrings
+  hardMode?: boolean
 }
 
-export interface DjsChessOptions extends DjsGameWrapperOptions, ChessOptions {
+export interface DjsChessOptions extends DjsGameWrapperOptions, ChessOptions {}
+
+export interface DjsFinalCodeOptions extends DjsGameWrapperOptions, FinalCodeOptions {}
+
+export interface DjsFlipTripOptions extends DjsGameWrapperOptions, FlipTripOptions {}
+
+export interface DjsGomokuOptions extends DjsGameWrapperOptions, GomokuOptions {}
+
+export interface DjsLightsUpOptions extends DjsGameWrapperOptions, LightsUpOptions {}
+
+export interface DjsTicTacToeOptions extends DjsGameWrapperOptions, TicTacToeOptions {}
+
+export interface DjsTofeOptions extends DjsGameWrapperOptions, TofeOptions {}
+
+
+/**
+ * 附在主訊息上的檔案
+ * - `name`: 檔案名稱
+ * - `data`: 檔愛內容
+ */
+export interface DjsGameFile {
+  name: string,
+  data: Buffer | Promise<Buffer>
 }
 
-export interface DjsFinalCodeOptions extends DjsGameWrapperOptions, FinalCodeOptions {
-  strings?: FinalCodeStrings
-}
-
-export interface DjsFlipTripOptions extends DjsGameWrapperOptions, FlipTripOptions {
-  strings?: FlipTripStrings
-}
-
-export interface DjsGomokuOptions extends DjsGameWrapperOptions, GomokuOptions {
-  strings?: GomokuStrings
-}
-
-export interface DjsLightsUpOptions extends DjsGameWrapperOptions, LightsUpOptions {
-  strings?: LightsUpStrings
-}
-
-export interface DjsTicTacToeOptions extends DjsGameWrapperOptions, TicTacToeOptions {
-  strings?: TicTacToeStrings
-}
-
-export interface DjsTofeOptions extends DjsGameWrapperOptions, TofeOptions {
-  strings?: TofeStrings
-}
-
-export interface DjsInputResult {
-  components?: ActionRowBuilder<MessageActionRowComponentBuilder>[], 
-  content?: string, 
-  endStatus?: string
+/**
+ * 遊戲走了一步之後的結果
+ * - `notice`: 有關此走步的資訊，會顯示在第一行
+ * - `newTurn`: 是否把行棋權交給下一個玩家，預設為 true
+ */
+export interface DjsMoveOutcome {
+  notice?: string,
+  newTurn?: boolean
 }
 
 export interface GameStrings {
   name: string,
   playerLeft: string,
+  playerIdle: string,
   controller: ControllerStrings,
   endMessages: EndMessageStrings
 }
@@ -79,10 +75,18 @@ export interface BullsAndCowsStrings extends GameStrings {
   query: string
 }
 
+export interface ChessStrings extends GameStrings {
+  previous: ChessPreviousStrings, 
+  rejected: ChessRejectedStrings, 
+  nowPlayer: string, 
+  endMessages: ChessEndMessageStrings
+}
+
 export interface FinalCodeStrings extends GameStrings {
   previous: FinalCodePreviousStrings, 
   interval: string, 
-  nowPlayer: string
+  nowPlayer: string, 
+  endMessages: FinalCodeEndMessageStrings
 }
 
 export interface FlipTripStrings extends GameStrings {
@@ -97,6 +101,7 @@ export interface GomokuStrings extends GameStrings {
   grid: string, 
   corner: string, 
   previous: GomokuPreviousStrings, 
+  rejected: GomokuRejectedStrings, 
   nowPlayer: string, 
   endMessages: GomokuEndMessageStrings
 }
@@ -110,7 +115,6 @@ export interface LightsUpStrings extends GameStrings {
 
 export interface TicTacToeStrings extends GameStrings {
   labels: string[][], 
-  previous: TicTacToePreviousStrings, 
   nowPlayer: string, 
   endMessages: TicTacToeEndMessageStrings
 }
@@ -144,9 +148,12 @@ export interface TofeControllerStrings extends ControllerStrings {
 
 export interface EndMessageStrings {
   win: string,
+  lose?: string,
+  draw?: string,
   idle: string,
   stopped: string,
   deleted: string,
+  botBroken?: string,
   gameStats: {
     header: string, 
     message: string
@@ -154,6 +161,15 @@ export interface EndMessageStrings {
   playerStats: {
     message: string
   }
+}
+
+export interface ChessEndMessageStrings extends EndMessageStrings {
+  draw: string, 
+  draws: ChessDrawStrings
+}
+
+export interface FinalCodeEndMessageStrings extends EndMessageStrings {
+  lastPlayer: string
 }
 
 export interface FlipTripEndMessageStrings extends EndMessageStrings {
@@ -171,6 +187,7 @@ export interface LightsUpEndMessageStrings extends EndMessageStrings {
 
 export interface TicTacToeEndMessageStrings extends EndMessageStrings {
   draw: string
+  botBroken: string,
 }
 
 export interface TofeEndMessageStrings extends EndMessageStrings {
@@ -184,19 +201,35 @@ export interface BigTwoPreviousStrings {
   idle: string
 }
 
+export interface ChessPreviousStrings {
+  move: string
+}
+
+export interface ChessRejectedStrings {
+  illegalMove: string, 
+  ambiguousMove: string, 
+  promotionRequired: string
+}
+
+export interface ChessDrawStrings {
+  stalemate: string, 
+  insufficientMaterial: string, 
+  fiftyMove: string, 
+  threefoldRepetition: string
+}
+
 export interface FinalCodePreviousStrings {
   tooSmall: string, 
-  tooLarge: string, 
-  idle: string
+  tooLarge: string
 }
 
 export interface GomokuPreviousStrings {
-  move: string, 
-  idle: string
+  move: string
 }
 
-export interface TicTacToePreviousStrings {
-  idle: string
+export interface GomokuRejectedStrings {
+  outOfBoard: string, 
+  occupied: string
 }
 
 
