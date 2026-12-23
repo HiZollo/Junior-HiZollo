@@ -448,7 +448,7 @@ export abstract class DjsGameWrapper<G extends Game = Game, S extends GameString
     const container = new ContainerBuilder().addTextDisplayComponents(text => text.setContent(
       `### ${format(messages.gameStats.header, { game: this.strings.name })}\n` +
       format(messages.gameStats.message, { ...formatTime(duration), step: players.totalSteps })
-    ));
+    )).setAccentColor(0x94B4FA);
 
     if (players.count > 1) {
       container
