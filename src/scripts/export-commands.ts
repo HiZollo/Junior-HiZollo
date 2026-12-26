@@ -19,6 +19,7 @@
  */
 import path from 'node:path';
 import { ApplicationCommandOptionType as DiscordOptionType } from 'discord-api-types/v10';
+import constant from '@root/constant.json';
 import { CommandLoader } from '../classes/CommandLoader';
 import { CommandGroup } from '../classes/CommandGroup';
 import { Translator } from '../classes/Translator';
@@ -119,4 +120,4 @@ const categories = order
   }))
   .filter((cat) => cat.commands.length > 0);
 
-console.log(JSON.stringify({ generatedFrom: 'HiZollo/Junior-HiZollo', categories }));
+console.log(JSON.stringify({ generatedFrom: 'HiZollo/Junior-HiZollo', version: constant.bot.version, categories }));
