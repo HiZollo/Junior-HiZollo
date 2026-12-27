@@ -89,6 +89,8 @@ const serialize = (cmd: Command): Record<string, unknown> => ({
       type: getOptionTypeName(o),
       required: !!o.required,
       ...('choices' in o && o.choices?.length ? { choices: o.choices } : {}),
+      ...('minValue' in o && o.minValue ? { minValue: o.minValue } : {}),
+      ...('maxValue' in o && o.maxValue ? { maxValue: o.maxValue } : {}),
       ...(o.repeat ? { repeat: true } : {}),
     })),
   } : {}),
