@@ -63,7 +63,7 @@ type CommandScope = "global" | "dev" | "all";
     }
 
     // 正常部署
-    const dirPath = path.join(__dirname, "./commands");
+    const dirPath = path.join(__dirname, "../commands");
     const commands = CommandLoader.load(dirPath);
 
     if (guildId && guildId === constant.devGuild.id) {
