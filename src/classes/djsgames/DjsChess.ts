@@ -159,7 +159,7 @@ function drawCoordinates(ctx: SKRSContext2D): void {
 
 
 // Cburnett 的西洋棋圖片
-const PIECE_DIR = join(process.cwd(), 'src', 'pictures', 'chess');
+const PIECE_DIR = join(__dirname, '..', '..', 'pictures', 'chess');
 const pieceImages = new Map<string, Image>();
 
 function pieceImage(color: ChessColor, type: ChessPieceType): Image {
