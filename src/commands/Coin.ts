@@ -19,6 +19,7 @@
  */
 
 import { PermissionFlagsBits } from "discord.js";
+import path from "node:path";
 import { Command } from "../classes/Command";
 import { Source } from "../classes/Source";
 import randomInt from "../features/utils/randomInt";
@@ -40,7 +41,7 @@ export default class Coin extends Command<[]> {
     await source.defer();
     const message = await source.update('你把一枚硬幣丟到了桌上……');
     const n = randomInt(1, 100);
-    let content = '', url = './src/pictures/';
+    let content = '', url = '../pictures/';
     if (n <= 48) {
       content = '你丟出了正面！';
       url += 'coin-head.png';
@@ -60,7 +61,7 @@ export default class Coin extends Command<[]> {
     setTimeout(async () => {
       await message.edit({
         content: content,
-        files: [{ attachment: url, name: 'coin.png' }]
+        files: [{ attachment: path.join(__dirname, url), name: 'coin.png' }]
       });
     }, 1900);
   }
