@@ -153,6 +153,7 @@ export interface EndMessageStrings {
   idle: string,
   stopped: string,
   deleted: string,
+  renderFailed: string,
   botBroken?: string,
   gameStats: {
     header: string, 

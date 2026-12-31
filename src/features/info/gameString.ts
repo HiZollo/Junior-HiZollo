@@ -47,6 +47,7 @@ export default {
       "idle": "遊戲已因閒置過久而自動停止",
       "stopped": "遊戲已因玩家要求而停止",
       "deleted": "等等，牌桌呢？沒有牌桌是要怎麼玩下去？",
+      "renderFailed": "更新遊戲畫面失敗，請使用 /bug 聯繫開發者",
       "gameStats": {
         "header": "遊戲數據 - <game>",
         "message": "**總花費時間**：<min>:<sec>\n**總出牌次數**：<step>"
@@ -70,6 +71,7 @@ export default {
       "idle": "遊戲已因閒置過久而自動停止",
       "stopped": "遊戲已因玩家要求而停止",
       "deleted": "等等，訊息呢？訊息不見我要怎麼跟你講幾 A 幾 B 啊？",
+      "renderFailed": "更新遊戲畫面失敗，請使用 /bug 聯繫開發者",
       "gameStats": {
         "header": "遊戲數據 - <game>",
         "message": "**總花費時間**：<min>:<sec>\n**總猜測次數**：<step>"
@@ -116,6 +118,7 @@ export default {
       "idle": "遊戲已因閒置過久而自動停止",
       "stopped": "遊戲已因玩家要求而停止",
       "deleted": "等等，棋盤呢？棋盤不見是要怎麼下棋？",
+      "renderFailed": "更新遊戲畫面失敗，請使用 /bug 聯繫開發者",
       "gameStats": {
         "header": "遊戲數據 - <game>",
         "message": "**總花費時間**：<min>:<sec>\n**總下棋次數**：<step>"
@@ -144,6 +147,7 @@ export default {
       "idle": "遊戲已因閒置過久而自動停止",
       "stopped": "遊戲已因玩家要求而停止",
       "deleted": "等等，訊息呢？訊息不見我要怎麼跟你講太大太小啊？",
+      "renderFailed": "更新遊戲畫面失敗，請使用 /bug 聯繫開發者",
       "gameStats": {
         "header": "遊戲數據 - <game>",
         "message": "**總花費時間**：<min>:<sec>\n**總猜測次數**：<step>"
@@ -168,6 +172,7 @@ export default {
       "idle": "遊戲已因閒置過久而自動停止",
       "stopped": "遊戲已因玩家要求而停止",
       "deleted": "等等，棋子呢？棋子不見我要怎麼翻給你看？",
+      "renderFailed": "更新遊戲畫面失敗，請使用 /bug 聯繫開發者",
       "gameStats": {
         "header": "遊戲數據 - <game>",
         "message": "**總花費時間**：<min>:<sec>\n**總嘗試次數**：<step>"
@@ -230,6 +235,7 @@ export default {
       "idle": "遊戲已因閒置過久而自動停止",
       "stopped": "遊戲已因玩家要求而停止",
       "deleted": "等等，棋盤呢？棋盤不見是要怎麼下棋？",
+      "renderFailed": "更新遊戲畫面失敗，請使用 /bug 聯繫開發者",
       "gameStats": {
         "header": "遊戲數據 - <game>",
         "message": "**總花費時間**：<min>:<sec>\n**總下棋次數**：<step>"
@@ -256,6 +262,7 @@ export default {
       "idle": "遊戲已因閒置過久而自動停止",
       "stopped": "遊戲已因玩家要求而停止",
       "deleted": "等等，燈泡呢？燈泡不見是要怎麼點燈？",
+      "renderFailed": "更新遊戲畫面失敗，請使用 /bug 聯繫開發者",
       "gameStats": {
         "header": "遊戲數據 - <game>",
         "message": "**總花費時間**：<min>:<sec>\n**總點燈次數**：<step>"
@@ -285,6 +292,7 @@ export default {
       "idle": "遊戲已因閒置過久而自動停止",
       "stopped": "遊戲已因玩家要求而停止",
       "deleted": "等等，棋盤呢？沒有棋盤是要怎麼玩下去？",
+      "renderFailed": "更新遊戲畫面失敗，請使用 /bug 聯繫開發者",
       "botBroken": "HiZollo 好像忘記怎麼玩圈圈叉叉了，如果這個問題一直出現，請使用 /bug 回報給開發者",
       "gameStats": {
         "header": "遊戲數據 - <game>",
@@ -313,6 +321,7 @@ export default {
       "idle": "遊戲已因閒置過久而自動停止",
       "stopped": "遊戲已因玩家要求而停止",
       "deleted": "等等，數字呢？數字不見了是要怎麼玩下去？",
+      "renderFailed": "更新遊戲畫面失敗，請使用 /bug 聯繫開發者",
       "gameStats": {
         "header": "遊戲數據 - <game>",
         "message": "**總花費時間**：<min>:<sec>\n**總操作次數**：<step>"

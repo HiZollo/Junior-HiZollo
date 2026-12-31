@@ -12,7 +12,7 @@ import removeMd from '../../features/utils/removeMd';
 export type DjsTopLevelComponent = ActionRowBuilder<MessageActionRowComponentBuilder> | ContainerBuilder | MediaGalleryBuilder | SeparatorBuilder | TextDisplayBuilder;
 
 type PlayerAbortReason = "idle" | "left";
-type ErrorAbortReason = "allIdle" | "deleted" | "botBroken";
+type ErrorAbortReason = "allIdle" | "deleted" | "botBroken" | "renderFailed";
 export type AbortReason = PlayerAbortReason | ErrorAbortReason;
 
 
@@ -162,6 +162,8 @@ export abstract class DjsGameWrapper<G extends Game = Game, S extends GameString
             return messages.deleted;
           case "botBroken":
             return messages.botBroken ?? '';
+          case "renderFailed":
+            return messages.renderFailed;
           default:
             return messages.stopped;
         }
@@ -376,25 +378,36 @@ export abstract class DjsGameWrapper<G extends Game = Game, S extends GameString
 
   /**
    * 更新主訊息的內容，更新會被排程在 renderQueue 上
-   * renderQueue 上至多只會有渲染請求，透過 renderPending 控制
+   * renderQueue 上至多只會有一個渲染請求，透過 renderPending 控制
    * 當渲染正式開始時才會讀取遊戲狀態，因此主訊息一定會維持在最新的狀態
    */
   private render(): void {
-    if (this.abortReason === "deleted" || this.renderPending) return;
+    if (this.abortReason === "deleted" || this.abortReason === "renderFailed" || this.renderPending) return;
 
     this.renderPending = true;
     this.renderQueue = this.renderQueue.then(async () => {
       this.renderPending = false;
-      if (!this.mainMessage || this.abortReason === "deleted") return;
+      if (!this.mainMessage || this.abortReason === "deleted" || this.abortReason === "renderFailed") return;
 
-      const { components, files } = await this.getPayload();
-      // Replace the old attachments with the new ones
+      let payload: { components: DjsTopLevelComponent[], files: AttachmentBuilder[] };
+      try {
+        payload = await this.getPayload();
+      } catch (error) {
+        this.client.logger.error(error as Error);
+        if (this.game.phase === "ongoing") {
+          this.abort("renderFailed");
+        } else {
+          this.abortReason = "renderFailed";
+        }
+        return;
+      }
+
+      const { components, files } = payload;
       const attachments = files.length ? { files, attachments: [] } : {};
       await this.mainMessage.edit({ components, ...attachments }).catch(() => {
         if (this.game.phase === "ongoing") {
           this.abort("deleted");
-        }
-        else {
+        } else {
           this.abortReason = "deleted";
         }
       });
