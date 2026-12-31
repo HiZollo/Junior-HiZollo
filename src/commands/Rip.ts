@@ -19,6 +19,7 @@
  */
 
 import { PermissionFlagsBits } from "discord.js";
+import path from "node:path";
 import { Command } from "../classes/Command";
 import { Source } from "../classes/Source";
 import { CommandType } from "../typings/enums";
@@ -38,7 +39,7 @@ export default class Rip extends Command<[]> {
 
   public async execute(source: Source): Promise<void> {
     await source.hide();
-    await source.channel?.send({ files: ['./src/pictures/rip.png'] });
+    await source.channel?.send({ files: [path.join(__dirname, '../pictures/rip.png')] });
     await source.editReply('RIP!');
   }
 }
