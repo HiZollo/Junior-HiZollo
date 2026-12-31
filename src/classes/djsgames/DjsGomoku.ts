@@ -1,148 +1,69 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Message } from 'discord.js';
-import { Gomoku, Player } from '@hizollo/games';
-import { DjsGameWrapper } from './DjsGameWrapper';
+import { TextDisplayBuilder } from 'discord.js';
+import { Gomoku, ReadonlyPlayer } from '@hizollo/games';
+import { DjsGameWrapper, DjsTopLevelComponent } from './DjsGameWrapper';
 import gameString from '../../features/info/gameString';
 import format from '../../features/utils/format';
-import { DjsGomokuOptions, DjsInputResult, GomokuStrings } from '../../typings/game';
+import removeMd from '../../features/utils/removeMd';
+import { DjsGomokuOptions, DjsMoveOutcome, GomokuStrings } from '../../typings/game';
 
 const alphabets = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
-export class DjsGomoku extends DjsGameWrapper {
-  public strings: GomokuStrings;
+export class DjsGomoku extends DjsGameWrapper<Gomoku, GomokuStrings> {
+  protected readonly acceptsMessages: boolean = true;
 
-  protected game: Gomoku;
-  protected inputMode: number;
+  // The notice of the last move, kept so that a rejection can be shown below it
+  private lastMoveNotice: string | null = null;
 
-  
-  constructor({ players, boardSize = 9, source, time }: DjsGomokuOptions) {
-    super({ source, time });
-    if (!(1 <= boardSize && boardSize <= 19)) {
-      throw new Error("Parameter boardSize has to be in [1, 19].");
+  constructor({ players, boardSize = 13, ...options }: DjsGomokuOptions) {
+    if (!(5 <= boardSize && boardSize <= 13)) {
+      throw new Error("Parameter boardSize has to be in [5, 13].");
     }
-    this.game = new Gomoku({ players, boardSize });
-
-    this.strings = gameString.gomoku;
-
-    this.inputMode = 0b01;
-    this.buttonFilter = this.buttonFilter.bind(this);
-    this.messageFilter = this.messageFilter.bind(this);
+    super(options, new Gomoku({ players, boardSize }), gameString.gomoku);
   }
 
-  async initialize(): Promise<void> {
-    const player = this.game.playerManager.nowPlayer;
-    const content = format(this.strings.nowPlayer, { player: `<@${player.id}>`, symbol: player.symbol });
-    const components = [new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder()
-        .setCustomId('HZG_CTRL_leave')
-        .setLabel(this.strings.controller.leave)
-        .setStyle(ButtonStyle.Danger)
-    )];
-    await super.initialize({ content, components });
-    await this.mainMessage?.edit(content + '\n' + this.boardContent);
-  }
+  protected applyInput(input: string, player: ReadonlyPlayer): DjsMoveOutcome | null {
+    const match = input.trim().match(/^([a-z])(\d{1,2})$/i);
+    if (!match) return null;
 
-  getEndContent(): string {
-    const message = this.strings.endMessages;
-    switch (this.game.status.now) {
-      case "WIN":
-        return format(message.win, { player: `<@${this.winner?.id}>` });
-      case "IDLE":
-        return message.idle;
-      case "DRAW":
-        return message.draw;
-      case "STOPPED":
-        return message.stopped;
-      case "DELETED":
-        return message.deleted;
-      default:
-        return '';
-    }
-  }
+    const col = alphabets.indexOf(match[1].toUpperCase());
+    const row = +match[2] - 1;
+    const result = this.game.play(row, col);
 
-
-  protected buttonFilter(): boolean {
-    return false;
-  }
-
-  protected messageFilter(m: Message): boolean {
-    if (m.author.id !== this.game.playerManager.nowPlayer.id) return false;
-    if (!(/^[A-Za-z]\d{1,2}$/.test(m.content))) return false;
-
-    const [row, col] = this.getQuery(m.content);
-    if (!(0 <= row && row < this.game.boardSize && 0 <= col && col < this.game.boardSize)) return false;
-    return this.game.board[row][col] === null;
-  }
-
-  protected idleToDo(nowPlayer: Player): DjsInputResult {
-    nowPlayer.status.set("IDLE");
-    return {
-      content: format(this.strings.previous.idle, { player: nowPlayer.username }) + '\n', 
-    };
-  }
-
-  protected playToDo(nowPlayer: Player, input: string): DjsInputResult {
-    nowPlayer.status.set("PLAYING");
-    nowPlayer.addStep();
-
-    const [row, col] = this.getQuery(input);
-    let endStatus = "";
-    this.game.fill(row, col);
-
-    if (this.game.win(row, col)) {
-      this.winner = nowPlayer;
-      endStatus = "WIN";
-    }
-    else if (this.game.draw()) {
-      endStatus = "DRAW";
+    if (!result.error) {
+      this.lastMoveNotice = format(this.strings.previous.move, { player: removeMd(player.username), col: alphabets[col], row: row + 1 });
+      return { notice: this.lastMoveNotice };
     }
 
-    return {
-      content: format(this.strings.previous.move, { col: alphabets[col], row: row + 1, player: nowPlayer.username }) + '\n', 
-      endStatus: endStatus
-    };
+    const key = result.error === "Occupied" ? "occupied" : "outOfBoard";
+    const rejection = format(this.strings.rejected[key], { player: `<@${player.id}>`, col: alphabets[col], row: row + 1 });
+    const notice = this.lastMoveNotice ? `${this.lastMoveNotice}\n${rejection}` : rejection;
+    return { notice, newTurn: false };
   }
 
-  protected async botMove(): Promise<DjsInputResult> {
-    throw new Error("Bots are not allowed in this game.");
-  }
+  protected renderBody(): DjsTopLevelComponent[] {
+    const lines: string[] = [];
 
-  protected async update(result: DjsInputResult): Promise<DjsInputResult> {
-    if (!this.mainMessage) {
-      throw new Error("The main message of the game is invalid.");
+    if (this.game.phase === "ongoing") {
+      const player = this.game.players.current;
+      lines.push(format(this.strings.nowPlayer, { player: `<@${player.id}>`, symbol: player.symbol }));
     }
+    lines.push(this.boardContent());
 
-    this.game.playerManager.next();
-    result.content += format(this.strings.nowPlayer, { player: `<@${this.game.playerManager.nowPlayer.id}>`, symbol: this.game.playerManager.nowPlayer.symbol })
-                    + '\n' + this.boardContent;
-    await this.mainMessage.edit(result).catch(() => {
-      result.endStatus = "DELETED";
-    });
-    return result;
+    return [new TextDisplayBuilder().setContent(lines.join('\n'))];
   }
 
-  protected async end(status: string): Promise<void> {
-    this.game.end(status);
-
-    await this.mainMessage?.edit({ content: this.boardContent, components: [] }).catch(() => {});
-  }
-
-
-  private get boardContent(): string {
-    let content = `${this.strings.corner}`;
+  private boardContent(): string {
+    let content = this.strings.corner;
     for (let i = 0; i < this.game.boardSize; i++) {
       content += '\u200b' + this.strings.columns[i];
     }
 
     for (let i = this.game.boardSize - 1; i >= 0; i--) {
       content += '\n' + this.strings.rows[i];
-      for (let j = 0; j < this.game.boardSize; j++)
-        content += this.game.board[i][j] !== null ? this.game.board[i][j] : this.strings.grid;
+      for (let j = 0; j < this.game.boardSize; j++) {
+        content += this.game.board[i][j] ?? this.strings.grid;
+      }
     }
     return content;
-  }
-
-  private getQuery(content: string): number[] {
-    let [_, col, row] = content.toLowerCase().match(/([a-z])(\d{1,2})/) ?? ['', 'Z', '100'];
-    return [parseInt(row, 10) - 1, col.charCodeAt(0) - 'a'.charCodeAt(0)];
   }
 }

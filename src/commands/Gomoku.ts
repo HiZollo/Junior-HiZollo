@@ -24,9 +24,9 @@ import { Command } from "../classes/Command";
 import { Source } from "../classes/Source";
 import { CommandOptionType, CommandType } from "../typings/enums";
 
-const symbols = ['🔵', '🔴', '🟢'];
+const symbols = ['🔵', '🔴'];
 
-export default class Gomoku extends Command<[GuildMember, GuildMember]> {
+export default class Gomoku extends Command<[GuildMember]> {
   constructor() {
     super({ 
       type: CommandType.MultiPlayerGame, 
@@ -34,39 +34,33 @@ export default class Gomoku extends Command<[GuildMember, GuildMember]> {
       description: '開啟一場 13 路五子棋遊戲', 
       extraDescription:
         `**遊戲規則：**\n`+
-        `遊戲中的玩家會輪流下棋，使用指令者為先手（${symbols[0]}），其餘玩家（${symbols[1]}、${symbols[2]}）會依照指令輸入的順序下棋\n`+
+        `遊戲中的兩位玩家會輪流下棋，使用指令者為先手（${symbols[0]}），對手為後手（${symbols[1]}）\n`+
         `第一個將自己的五顆棋子連成一直線（直、橫、對角線都可以）的玩家獲勝\n`+
         `當你決定好你的落子位置時，你要先往上對應英文，再往左對應數字，並在頻道輸入該格子的對應編號來下棋，如 \`a3\` 或 \`g12\`\n`+
-        `注意當其中一名玩家閒置超過 2 分鐘時，就會視為棄子，如果所有玩家都棄子，遊戲會直接結束`,
+        `注意當其中一名玩家閒置超過 2 分鐘時，就會被移出遊戲，並由對手獲勝`,
       aliases: ['gmk'], 
       options: [{
         type: ApplicationCommandOptionType.User, 
         parseAs: CommandOptionType.Member, 
-        name: '對手1', 
+        name: '對手', 
         description: '指定你的對手', 
         required: true
-      }, {
-        type: ApplicationCommandOptionType.User, 
-        parseAs: CommandOptionType.Member, 
-        name: '對手2', 
-        description: '指定你的對手', 
-        required: false
       }], 
       permissions: {
-        bot: [PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages, PermissionFlagsBits.UseExternalEmojis, PermissionFlagsBits.ViewChannel]
+        bot: [PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages, PermissionFlagsBits.UseExternalEmojis, PermissionFlagsBits.ViewChannel]
       },
     });
   }
 
-  public async execute(source: Source, [player1, player2]: [GuildMember, GuildMember]): Promise<void> {
-    const playerOptions = [source.user, ...[player1, player2].filter(a => a != null).map(m => m.user)]
+  public async execute(source: Source, [opponent]: [GuildMember]): Promise<void> {
+    const playerOptions = [source.user, opponent.user]
       .map(({ username, id, bot }) => ({ username, id, bot }))
       .filter((user, i, arr) => i === arr.findIndex(u => u.id === user.id))
       .map((p, i) => ({ symbol: symbols[i], ...p }));
     
     if (playerOptions.length <= 1) {
       await source.defer({ ephemeral: true });
-      await source.update(`請至少指定這個伺服器中的一名玩家作為對手`);
+      await source.update(`請指定這個伺服器中的另外一名使用者作為對手`);
       return;
     }
     if (playerOptions.find(u => u.id === source.client.user?.id)) {
@@ -84,11 +78,9 @@ export default class Gomoku extends Command<[GuildMember, GuildMember]> {
       players: playerOptions, 
       boardSize: 13, 
       source: source.source, 
-      time: 120e3, 
+      idleTimeMs: 120e3
     });
 
-    await game.initialize();
-    await game.start();
-    await game.conclude();
+    await game.play();
   }
 }

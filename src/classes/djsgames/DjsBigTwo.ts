@@ -1,313 +1,239 @@
-import { ActionRowBuilder, APISelectMenuOption, ButtonBuilder, ButtonInteraction, ButtonStyle, ComponentType, InteractionCollector, StringSelectMenuBuilder, SelectMenuInteraction } from 'discord.js';
-import { BigTwoTrick, BigTwoTrickType, BigTwo, Player } from '@hizollo/games';
-import { DjsGameWrapper } from './DjsGameWrapper';
+import {
+  ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, CollectedMessageInteraction, InteractionCollector,
+  MessageFlags, StringSelectMenuBuilder, TextDisplayBuilder
+} from 'discord.js';
+import { BigTwo, BigTwoTrick, ReadonlyPlayer } from '@hizollo/games';
+import { DjsGameWrapper, DjsTopLevelComponent } from './DjsGameWrapper';
 import gameString from '../../features/info/gameString';
 import format from '../../features/utils/format';
-import sleep from '../../features/utils/sleep';
-import { BigTwoStrings, DjsBigTwoOptions, DjsInputResult } from '../../typings/game';
-
-export class DjsBigTwo extends DjsGameWrapper {
-  public strings: BigTwoStrings;
-
-  protected game: BigTwo;
-  protected inputMode: number;
-  protected bundles: ({ messageId: string, menu: StringSelectMenuBuilder, buttons: ButtonBuilder[], selectedCards: number[] })[];
-  protected buttonCollector: InteractionCollector<ButtonInteraction> | void;
-  protected menuCollector: InteractionCollector<SelectMenuInteraction> | void;
+import removeMd from '../../features/utils/removeMd';
+import { BigTwoStrings, DjsBigTwoOptions, DjsMoveOutcome } from '../../typings/game';
 
 
-  constructor({ players, source, time }: DjsBigTwoOptions) {
-    super({ source, time });
-    this.game = new BigTwo({ players });
+export class DjsBigTwo extends DjsGameWrapper<BigTwo, BigTwoStrings> {
+  private readonly handPrefix: string;
+  private handCollector: InteractionCollector<CollectedMessageInteraction> | null = null;
 
-    this.strings = gameString.bigTwo;
- 
-    this.inputMode = 0b00;
-    this.bundles = [];
-    this.buttonCollector = undefined;
-    this.menuCollector = undefined;
-    this.playerAction = this.playerAction.bind(this);
-    this.playerSelect = this.playerSelect.bind(this);
+  // 每位玩家選擇的牌組
+  private readonly selections = new Map<string, number[]>();
+
+  constructor({ players, ...options }: DjsBigTwoOptions) {
+    super(options, new BigTwo({ players }), gameString.bigTwo);
+    this.handPrefix = `HZG_HAND_${this.source.id}_`;
   }
 
-  async initialize(): Promise<void> {
-    if (!this.source.channel) {
-      throw new Error("The channel of the source is invalid.");
-    }
+  // 出牌的操作都是在控制面板上，所以主訊息不會收到任何出牌請求
+  protected applyInput(): DjsMoveOutcome | null {
+    return null;
+  }
 
-    const components = [new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder()
-        .setCustomId('HZG_CTRL_leave')
-        .setLabel(this.strings.controller.leave)
-        .setStyle(ButtonStyle.Danger), 
+  protected controls(): ButtonBuilder[] {
+    return [
+      ...super.controls(),
       new ButtonBuilder()
         .setCustomId('HZG_CTRL_cards')
         .setLabel(this.strings.controller.cards)
         .setStyle(ButtonStyle.Secondary)
-    )];
-    await super.initialize({ content: '\u200b', components });
-
-    for (let i = 0; i < this.game.playerManager.playerCount; i++) {
-      this.bundles[i] = {
-        messageId: '', 
-        menu: new StringSelectMenuBuilder()
-          .setCustomId('HZG_PLAY_select')
-          .setPlaceholder(this.strings.player.menu)
-          .setMinValues(1)
-          .setMaxValues(5)
-          .setOptions(this.getOptions(this.game.cards[i])), 
-        buttons: [
-          new ButtonBuilder()
-            .setCustomId('HZG_PLAY_play')
-            .setLabel(this.strings.player.play)
-            .setStyle(ButtonStyle.Success), 
-          new ButtonBuilder()
-            .setCustomId('HZG_PLAY_pass')
-            .setLabel(this.strings.player.pass)
-            .setStyle(ButtonStyle.Danger), 
-        ], 
-        selectedCards: []
-      };
-    }
-
-    await this.mainMessage?.edit({ content: this.getMainContent() });
-    this.buttonCollector = this.source.channel.createMessageComponentCollector({
-      filter: i => this.bundles.some(({ messageId }) => i.message.id === messageId) && i.customId.startsWith("HZG_PLAY"), 
-      componentType: ComponentType.Button
-    });
-    this.menuCollector = this.source.channel.createMessageComponentCollector({
-      filter: i => this.bundles.some(({ messageId }) => i.message.id === messageId) && i.customId.startsWith("HZG_PLAY"), 
-      componentType: ComponentType.SelectMenu
-    });
+    ];
   }
 
-  async start(): Promise<void> {
-    if (this.buttonCollector === undefined || this.menuCollector === undefined) {
-      throw new Error("The game has not been initialized yet.");
-    }
-    this.buttonCollector.on('collect', this.playerAction);
-    this.menuCollector.on('collect', this.playerSelect);
-    await super.start();
-    this.buttonCollector.stop();
-    this.menuCollector.stop();
-  }
-
-  public async conclude(): Promise<void> {
-    if (this.buttonCollector === undefined || this.menuCollector === undefined) {
-      throw new Error("The game has not been initialized yet.");
-    }
-    await super.conclude();
-  }
-
-  getEndContent(): string {
-    const message = this.strings.endMessages;
-    switch (this.game.status.now) {
-      case "WIN":
-        return format(message.win, { player: `<@${this.winner?.id}>` });
-      case "IDLE":
-        return message.idle;
-      case "STOPPED":
-        return message.stopped;
-      case "DELETED":
-        return message.deleted;
-      default:
-        return '';
-    }
-  }
-
-
-  protected buttonFilter(): boolean {
-    return false;
-  }
-
-  protected messageFilter(): boolean {
-    return false;
-  }
-
-  protected async ctrlCollected(interaction: ButtonInteraction): Promise<void> {
-    super.ctrlCollected(interaction);
-    
-    const args = interaction.customId.split('_');
-    if (args[2] === 'cards') {
-      if (!interaction.channel) {
-        throw new Error("The channel of the source is invalid.");
-      }
-
-      const index = this.game.playerManager.getIndex(interaction.user.id);
-      const content = format(this.strings.player.cards, { cards: this.cardsToString(this.game.cards[index]) });
-      const components = [
-        new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(this.bundles[index].menu), 
-        new ActionRowBuilder<ButtonBuilder>().addComponents(...this.bundles[index].buttons)
-      ];
-
-      this.bundles[index].messageId = (await interaction.deferReply({ ephemeral: true, fetchReply: true })).id;
-      await interaction.editReply({ content, components })
-    }
-  }
-
-  protected async playerAction(interaction: ButtonInteraction): Promise<void> {
-    const index = this.game.playerManager.getIndex(interaction.user.id);
-    if (index < 0) return;
-
-    const cards = this.bundles[index].selectedCards;
-    const trick = this.game.cardsToTrick(cards);
-    let content = format(this.strings.player.cards, { cards: this.cardsToString(this.game.cards[index]) }) + '\n'
-                + (cards.length ? format(this.strings.player.selected, { cards: this.cardsToString(cards), trick: this.trickToString(trick) }) + '\n' : '');
-    
-    if (interaction.user.id !== this.game.playerManager.nowPlayer.id) {
-      content += this.strings.player.notYourTurn;
-      await interaction.update({ content });
+  protected async onControl(interaction: ButtonInteraction, action: string): Promise<void> {
+    const index = this.livePlayerIndex(interaction.user.id);
+    if (action !== 'cards' || index < 0) {
+      await interaction.deferUpdate().catch(() => {});
       return;
     }
 
-    const args = interaction.customId.split('_');
-    if (args[2] === 'play') {
-      if (cards.length === 0) {
-        content += this.strings.player.noSelection;
-        await interaction.update({ content });
-        return;
-      }
-      if (!this.game.playable(cards)) {
-        content += format(this.strings.player.invalid, { cards: this.cardsToString(cards) });
-        await interaction.update({ content });
-        return;
-      }
-
-      this.conveyor.emit('cardsPlayed', JSON.parse(JSON.stringify(cards)));
-      this.game.playerManager.players[index].addStep();
-      this.game.play(cards);
-
-      content = format(this.strings.player.cards, { cards: this.cardsToString(this.game.cards[index]) }) + '\n'
-              + format(this.strings.player.played, { cards: this.cardsToString(cards), trick: this.trickToString(this.game.cardsToTrick(cards)) });
-      
-      if (this.game.cards[index].length > 0) {
-        this.bundles[index].menu
-          .setMaxValues(Math.min(this.game.cards[index].length, 5))
-          .setOptions(this.getOptions(this.game.cards[index]));
-      }
-      const components = [
-        new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(this.bundles[index].menu), 
-        new ActionRowBuilder<ButtonBuilder>().addComponents(...this.bundles[index].buttons)
-      ];
-      
-      this.bundles[index].selectedCards = [];
-      await interaction.update({ content, components });
-      return;
-    }
-    else if (args[2] === 'pass') {
-      this.conveyor.emit('cardsPlayed', []);
-      this.game.pass();
-      
-      content += this.strings.player.passed;
-      await interaction.update({ content });
-      return;
-    }
-    throw new Error("Invalid ButtonInteraction is received.");
+    this.listenToHands();
+    await interaction.reply({
+      ...this.renderHand(index),
+      flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2]
+    }).catch(() => {});
   }
 
-  protected async playerSelect(interaction: SelectMenuInteraction): Promise<void> {
-    const index = this.game.playerManager.getIndex(interaction.user.id);
-    if (index < 0) return;
-
-    let content = format(this.strings.player.cards, { cards: this.cardsToString(this.game.cards[index]) }) + '\n';
-    const cards = interaction.values.map(c => parseInt(c, 10)).sort((a, b) => a - b);
-    if (!this.game.playable(cards)) {
-      content += format(this.strings.player.invalid, { cards: this.cardsToString(cards) });
-      await interaction.update({ content });
-      return;
-    }
-
-    this.bundles[index].selectedCards = cards;
-    const trick = this.game.cardsToTrick(cards);
-    content += format(this.strings.player.selected, { cards: this.cardsToString(cards), trick: this.trickToString(trick) });
-    await interaction.update({ content });
+  protected onFinish(): void {
+    this.handCollector?.stop('gameEnded');
   }
 
-  protected idleToDo(nowPlayer: Player): DjsInputResult {
-    nowPlayer.status.set("IDLE");
+  protected skipIdleTurn(player: ReadonlyPlayer): DjsMoveOutcome {
     this.game.pass();
-    return {
-      content: format(this.strings.previous.idle, { player: nowPlayer.username }), 
-    };
+    return { notice: format(this.strings.previous.idle, { player: removeMd(player.username) }) };
   }
 
-  protected buttonToDo(): DjsInputResult {
-    throw new Error("Invalid ButtonInteraction is received.");
-  }
+  protected renderBody(): DjsTopLevelComponent[] {
+    const { hbar } = this.strings;
+    const ongoing = this.game.phase === "ongoing";
+    const lines = [hbar];
 
-  protected messageToDo(): DjsInputResult {
-    return {};
-  }
-
-  protected playToDo(nowPlayer: Player, input: number[]): DjsInputResult {
-    nowPlayer.status.set("PLAYING");
-
-    let content = '';
-    let endStatus = "";
-    if (!input.length) {
-      content = format(this.strings.previous.pass, { player: nowPlayer.username });
+    if (ongoing) {
+      lines.push(format(this.strings.nowPlayer, { player: `<@${this.game.players.current.id}>` }), hbar);
     }
-    else {
-      if (this.game.win()) {
-        this.winner = nowPlayer;
-        endStatus = "WIN";
-      }
-      content = format(this.strings.previous.play, { player: nowPlayer.username, trick: this.trickToString(this.game.cardsToTrick(input)) });
-    }
+    lines.push(format(this.strings.cardsOnTable, { cards: this.cardsToString(this.game.currentCards) }), hbar);
 
-    return {
-      content, 
-      endStatus
-    };
+    // 遊戲結束時公開所有玩家的手牌
+    lines.push(...this.game.players.list.map((player, i) => {
+      const line = ongoing
+        ? format(this.strings.cardsLeft, { player: removeMd(player.username), number: this.game.cards[i].length })
+        : format(this.strings.openCards, { player: removeMd(player.username), cards: this.cardsToString(this.game.cards[i]) });
+      return player.alive ? line : `~~${line}~~`;
+    }), hbar);
+
+    return [new TextDisplayBuilder().setContent(lines.join('\n'))];
   }
 
-  protected async botMove(): Promise<DjsInputResult> {
-    throw new Error("Bots are not allowed in this game.");
-  }
 
-  protected async update(result: DjsInputResult): Promise<DjsInputResult> {
-    if (!this.mainMessage) {
-      throw new Error("The main message of the game is invalid.");
-    }
+  private listenToHands(): void {
+    if (this.handCollector) return;
 
-    this.game.playerManager.next();
-    result.content = this.getMainContent(result.content);
-    await this.mainMessage.edit(result).catch(() => {
-      result.endStatus = "DELETED";
+    const collector = this.channel.createMessageComponentCollector({
+      filter: i => i.customId.startsWith(this.handPrefix)
     });
-    return result;
+    collector.on('collect', i => void this.onHand(i));
+
+    this.handCollector = collector;
   }
 
-  protected async end(status: string): Promise<void> {
-    this.game.end(status);
+  private async onHand(interaction: CollectedMessageInteraction): Promise<void> {
+    const index = this.livePlayerIndex(interaction.user.id);
+    if (this.game.phase !== "ongoing" || index < 0) {
+      await interaction.deferUpdate().catch(() => {});
+      return;
+    }
 
-    await this.mainMessage?.edit({ content: this.mainEndContent, components: [] }).catch(() => {});
+    const player = this.game.players.list[index];
+    const action = interaction.customId.slice(this.handPrefix.length);
+    let status: string | undefined;
+
+    if (action === 'select' && interaction.isStringSelectMenu()) {
+      status = this.select(player, interaction.values.map(Number));
+    }
+    else if (action === 'play') {
+      status = this.playSelected(player);
+    }
+    else if (action === 'pass') {
+      status = this.pass(player);
+    }
+
+    await interaction.update(this.renderHand(index, status)).catch(() => {});
   }
 
+  /**
+   * 玩家選擇卡片時呼叫，但只有合法的選牌才會被記錄
+   * @returns 顯示在控制面板上的資訊
+   */
+  private select(player: ReadonlyPlayer, cards: number[]): string | undefined {
+    cards.sort((a, b) => a - b);
+    if (this.game.cardsToTrick(cards)) {
+      this.selections.set(`${player.id}`, cards);
+      return undefined;
+    }
 
-  private getOptions(cards: number[]): APISelectMenuOption[] {
-    return cards.map(c => ({ label: this.cardToString(c), value: `${c}` }));
+    this.selections.delete(`${player.id}`);
+    return format(this.strings.player.invalid, { cards: this.cardsToString(cards) });
   }
 
-  protected async getInput(): Promise<number[] | null> {
-    // Since awaitMessageComponent() may reject, a must-resolving Promise is needed
-    const promises: Promise<number[] | null>[] = [sleep(this.time, null)];
+  /**
+   * 打出玩家指定的牌組
+   * @returns 顯示在控制面板上的資訊
+   */
+  private playSelected(player: ReadonlyPlayer): string {
+    const { player: strings } = this.strings;
+    const cards = this.selections.get(`${player.id}`) ?? [];
 
-    promises.push(new Promise(resolve => {
-      this.conveyor.on('playerLeft', () => {
-        resolve(null);
-      });
-    }));
+    if (!this.game.isTurnOf(player.id)) {
+      return strings.notYourTurn;
+    }
+    if (!cards.length) {
+      return strings.noSelection;
+    }
 
-    promises.push(new Promise(resolve => {
-      this.conveyor.on('cardsPlayed', cards => {
-        resolve(cards);
-      });
-    }));
+    const result = this.game.play(cards);
+    if (result.error) {
+      return format(strings.invalid, { cards: this.cardsToString(cards) });
+    }
 
-    const result = await Promise.any(promises);
-    this.conveyor.removeAllListeners('cardsPlayed').removeAllListeners('playerLeft');
-    return result;
+    this.selections.delete(`${player.id}`);
+    const trick = this.trickToString(result.trick);
+
+    // 因為這個遊戲的出牌邏輯是自己實作的，所以需要自己呼叫 afterChange 更新畫面
+    this.afterChange(format(this.strings.previous.play, { player: removeMd(player.username), trick }), true);
+
+    return format(strings.played, { cards: this.cardsToString(cards), trick });
+  }
+
+  /**
+   * 跳過本回合
+   * @returns 顯示在控制面板上的資訊
+   */
+  private pass(player: ReadonlyPlayer): string {
+    const { player: strings } = this.strings;
+    if (!this.game.isTurnOf(player.id)) {
+      return strings.notYourTurn;
+    }
+
+    this.game.pass();
+
+    // 因為這個遊戲的出牌邏輯是自己實作的，所以需要自己呼叫 afterChange 更新畫面
+    this.afterChange(format(this.strings.previous.pass, { player: removeMd(player.username) }), true);
+
+    return strings.passed;
+  }
+
+  /**
+   * 渲染玩家的控制面板
+   * @param status 遊戲的最新動態
+   */
+  private renderHand(index: number, status?: string): { components: DjsTopLevelComponent[] } {
+    const { player: strings } = this.strings;
+    const player = this.game.players.list[index];
+    const hand = this.game.cards[index];
+    const selected = this.selections.get(`${player.id}`) ?? [];
+
+    const lines = [format(strings.cards, { cards: this.cardsToString(hand) })];
+    if (selected.length) {
+      lines.push(format(strings.selected, {
+        cards: this.cardsToString(selected),
+        trick: this.trickToString(this.game.cardsToTrick(selected))
+      }));
+    }
+    if (status) {
+      lines.push(status);
+    }
+
+    const components: DjsTopLevelComponent[] = [new TextDisplayBuilder().setContent(lines.join('\n'))];
+
+    if (hand.length) {
+      const menu = new StringSelectMenuBuilder()
+        .setCustomId(`${this.handPrefix}select`)
+        .setPlaceholder(strings.menu)
+        .setMinValues(1)
+        .setMaxValues(Math.min(5, hand.length))
+        .setOptions(hand.map(card => ({ label: this.cardLabel(card), value: `${card}`, default: selected.includes(card) })));
+      components.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu));
+    }
+
+    components.push(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+          .setCustomId(`${this.handPrefix}play`)
+          .setLabel(strings.play)
+          .setStyle(ButtonStyle.Success),
+        new ButtonBuilder()
+          .setCustomId(`${this.handPrefix}pass`)
+          .setLabel(strings.pass)
+          .setStyle(ButtonStyle.Danger)
+    ));
+
+    return { components };
+  }
+
+  private livePlayerIndex(playerId: string): number {
+    const index = this.game.players.getIndex(playerId);
+    return index >= 0 && this.game.players.list[index].alive ? index : -1;
+  }
+
+  private cardLabel(card: number): string {
+    return this.cardToString(card);
   }
 
   private cardToString(card: number): string {
@@ -318,59 +244,15 @@ export class DjsBigTwo extends DjsGameWrapper {
     return cards.map(c => this.cardToString(c)).join(' ');
   }
 
-  private trickToString(trick: BigTwoTrick): string {
-    const { tricks } = this.strings;
-    switch (trick[0]) {
-      case BigTwoTrickType.None:
-        return tricks.none;
-      case BigTwoTrickType.Single:
-        return format(tricks.single, { card: this.cardToString(trick[1]) });
-      case BigTwoTrickType.Pair:
-        return format(tricks.pair, { rank: this.strings.ranks[trick[1] >> 2] });
-      case BigTwoTrickType.Straight:
-        return format(tricks.straight, { rank: this.strings.ranks[trick[1] >> 2] });
-      case BigTwoTrickType.FullHouse:
-        return format(tricks.fullHouse, { rank: this.strings.ranks[trick[1] >> 2] });
-      case BigTwoTrickType.FourOfAKind:
-        return format(tricks.fourOfAKind, { rank: this.strings.ranks[trick[1] >> 2] });
-      case BigTwoTrickType.StraightFlush:
-        return format(tricks.straightFlush, { rank: this.strings.ranks[trick[1] >> 2] });
+  private trickToString(trick: BigTwoTrick | null): string {
+    const { tricks, ranks } = this.strings;
+    if (!trick) {
+      return tricks.none;
     }
-  }
 
-  private getMainContent(extra?: string): string {
-    return `
-${this.strings.hbar}
-${format(this.strings.nowPlayer, { player: `<@${this.game.playerManager.nowPlayer.id}>` })}${extra ? `\n${extra}`: ''}
-${this.strings.hbar}
-${format(this.strings.cardsOnTable, { cards: this.cardsToString(this.game.currentCards) })}
-${this.strings.hbar}
-${this.playerCardsLeft}
-${this.strings.hbar}
-`;
-  }
-
-  private get mainEndContent(): string {
-    return `
-${this.strings.hbar}
-${format(this.strings.cardsOnTable, { cards: this.cardsToString(this.game.currentCards) })}
-${this.strings.hbar}
-${this.playerOpenCards}
-${this.strings.hbar}
-`;
-  }
-
-  private get playerCardsLeft(): string {
-    return this.game.cards
-      .map((c, i) => format(this.strings.cardsLeft, { player: this.game.playerManager.players[i].username, number: c.length }))
-      .map((s, i) => this.game.playerManager.players[i].status.now === "LEFT" ? `~~${s}~~` : s )
-      .join('\n');
-  }
-
-  private get playerOpenCards(): string {
-    return this.game.cards
-      .map((c, i) => format(this.strings.openCards, { player: this.game.playerManager.players[i].username, cards: this.cardsToString(c) }))
-      .map((s, i) => this.game.playerManager.players[i].status.now === "LEFT" ? `~~${s}~~` : s )
-      .join('\n');
+    const [type, card] = trick;
+    return type === "single"
+      ? format(tricks.single, { card: this.cardToString(card) })
+      : format(tricks[type], { rank: ranks[card >> 2] });
   }
 }

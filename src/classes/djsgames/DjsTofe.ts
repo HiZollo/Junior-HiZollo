@@ -1,194 +1,68 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle } from 'discord.js';
-import { Player, Tofe, TofeDirections } from '@hizollo/games';
-import { DjsGameWrapper } from './DjsGameWrapper';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, TextDisplayBuilder } from 'discord.js';
+import { Tofe, TofeDirection } from '@hizollo/games';
+import { DjsGameWrapper, DjsTopLevelComponent } from './DjsGameWrapper';
 import gameString from '../../features/info/gameString';
 import format from '../../features/utils/format';
-import { DjsInputResult, DjsTofeOptions, TofeStrings } from '../../typings/game';
+import { DjsMoveOutcome, DjsTofeOptions, TofeStrings } from '../../typings/game';
 
-export class DjsTofe extends DjsGameWrapper {
-  public strings: TofeStrings;
+const DIRECTIONS: readonly string[] = ["up", "down", "left", "right"] satisfies TofeDirection[];
 
-  protected game: Tofe;
-  protected inputMode: number;
-  protected boardButtons: ButtonBuilder[][];
-
-  
-  constructor({ players, hardMode, source, time }: DjsTofeOptions) {
-    super({ source, time });
-    this.game = new Tofe({ players, hardMode });
-
-    this.strings = gameString.tofe;
-
-    this.inputMode = 0b10;
-    this.buttonFilter = this.buttonFilter.bind(this);
-    this.messageFilter = this.messageFilter.bind(this);
-    
-    this.boardButtons = [];
+export class DjsTofe extends DjsGameWrapper<Tofe, TofeStrings> {
+  constructor({ players, hardMode, ...options }: DjsTofeOptions) {
+    super(options, new Tofe({ players, hardMode }), gameString.tofe);
   }
 
-  async initialize(): Promise<void> {
-    await super.initialize(
-      { content: format(this.strings.score, { score: this.game.score }), components: [] }, 
-      { content: '\u200b', components: this.newController }
-    );
+  protected applyInput(input: string): DjsMoveOutcome | null {
+    if (!DIRECTIONS.includes(input)) return null;
+    return this.game.operate(input as TofeDirection).error ? null : {};
+  }
+
+  protected endContent(): string {
+    if (this.game.result?.kind === "lose") {
+      return format(this.strings.endMessages.lose, { player: `<@${this.game.players.list[0].id}>` });
+    }
+    return super.endContent();
+  }
+
+  protected renderBody(): DjsTopLevelComponent[] {
+    const components: DjsTopLevelComponent[] = [
+      new TextDisplayBuilder().setContent(format(this.strings.score, { score: this.game.score }))
+    ];
 
     for (let i = 0; i < this.game.boardSize; i++) {
-      this.boardButtons.push([]);
+      const row = new ActionRowBuilder<ButtonBuilder>();
       for (let j = 0; j < this.game.boardSize; j++) {
-        this.boardButtons[i][j] = new ButtonBuilder()
-          .setCustomId(`HZG_PLAY_${i}_${j}`)
-          .setLabel(`${this.game.board[i][j] ?? '\u200b'}`)
-          .setStyle(ButtonStyle.Primary)
-          .setDisabled(true);
+        const number = this.game.board[i][j];
+        row.addComponents(new ButtonBuilder()
+          .setCustomId(`HZG_BOARD_${i}_${j}`)
+          .setLabel(number === null ? '\u200b' : `${number}`)
+          .setStyle(number === this.game.goal ? ButtonStyle.Success : ButtonStyle.Primary)
+          .setDisabled(true)
+        );
       }
+      components.push(row);
     }
 
-    await this.mainMessage?.edit({ components: this.displayBoard });
-  }
-
-  getEndContent(): string {
-    const message = this.strings.endMessages;
-    switch (this.game.status.now) {
-      case "WIN":
-        return format(message.win, { player: `<@${this.winner?.id}>` });
-      case "LOSE":
-        return format(message.lose, { player: `<@${this.loser?.id}>` });
-      case "IDLE":
-        return message.idle;
-      case "STOPPED":
-        return message.stopped;
-      case "DELETED":
-        return message.deleted;
-      default:
-        return '';
+    if (this.game.phase === "ongoing") {
+      components.push(...this.directionPad());
     }
+    return components;
   }
 
+  private directionPad(): ActionRowBuilder<ButtonBuilder>[] {
+    const blank = (id: number) => new ButtonBuilder()
+      .setCustomId(`HZG_BLANK_${id}`)
+      .setLabel('\u200b')
+      .setStyle(ButtonStyle.Secondary)
+      .setDisabled(true);
+    const arrow = (direction: TofeDirection) => new ButtonBuilder()
+      .setCustomId(`HZG_PLAY_${direction}`)
+      .setLabel(this.strings.controller[direction])
+      .setStyle(ButtonStyle.Primary);
 
-  protected buttonFilter(i: ButtonInteraction): boolean {
-    return i.customId.startsWith("HZG_PLAY") && i.user.id === this.game.playerManager.nowPlayer.id;
-  }
-
-  protected messageFilter(): boolean {
-    return false;
-  }
-
-  protected idleToDo(nowPlayer: Player): DjsInputResult {
-    nowPlayer.status.set("IDLE");
-    return {};
-  }
-
-  protected playToDo(nowPlayer: Player, input: string): DjsInputResult {
-    const args = input.split('_');
-    let endStatus = "";
-    let success = false;
-    
-    switch (args[2]) {
-      case 'up':
-        success = this.game.operate(TofeDirections.Up);
-        break;
-      case 'down':
-        success = this.game.operate(TofeDirections.Down);
-        break;
-      case 'left':
-        success = this.game.operate(TofeDirections.Left);
-        break;
-      case 'right':
-        success = this.game.operate(TofeDirections.Right);
-        break;
-    }
-
-    nowPlayer.status.set("PLAYING");
-    if (success) {
-      nowPlayer.addStep();
-    }
-    if (this.game.win()) {
-      this.winner = nowPlayer;
-      endStatus = "WIN";
-    }
-    else if (this.game.lose()) {
-      this.loser = nowPlayer;
-      endStatus = "LOSE";
-    }
-
-    return {
-      content: format(this.strings.score, { score: this.game.score }), 
-      components: this.displayBoard, 
-      endStatus: endStatus
-    };
-  }
-
-  protected async botMove(): Promise<DjsInputResult> {
-    throw new Error("Bots are not allowed in this game.");
-  }
-
-  protected async update(result: DjsInputResult): Promise<DjsInputResult> {
-    if (!this.mainMessage) {
-      throw new Error("The main message of the game is invalid.");
-    }
-
-    this.game.playerManager.next();
-    await this.mainMessage.edit(result).catch(() => {
-      result.endStatus = "DELETED";
-    });
-    return result;
-  }
-
-  protected async end(status: string): Promise<void> {
-    this.game.end(status);
-
-    await this.subMessage?.delete().catch(() => {});
-  }
-
-
-  private get newController(): ActionRowBuilder<ButtonBuilder>[] {
-    return [new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder()
-        .setCustomId('HZG_PLAY_empty_1')
-        .setLabel('\u200b')
-        .setStyle(ButtonStyle.Secondary)
-        .setDisabled(true), 
-      new ButtonBuilder()
-        .setCustomId('HZG_PLAY_up')
-        .setLabel(this.strings.controller.up)
-        .setStyle(ButtonStyle.Primary), 
-      new ButtonBuilder()
-        .setCustomId('HZG_PLAY_empty_2')
-        .setLabel('\u200b')
-        .setStyle(ButtonStyle.Secondary)
-        .setDisabled(true), 
-    ), new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder()
-        .setCustomId('HZG_PLAY_left')
-        .setLabel(this.strings.controller.left)
-        .setStyle(ButtonStyle.Primary), 
-      new ButtonBuilder()
-        .setCustomId('HZG_PLAY_down')
-        .setLabel(this.strings.controller.down)
-        .setStyle(ButtonStyle.Primary), 
-      new ButtonBuilder()
-        .setCustomId('HZG_PLAY_right')
-        .setLabel(this.strings.controller.right)
-        .setStyle(ButtonStyle.Primary), 
-    ), new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder()
-        .setCustomId('HZG_CTRL_leave')
-        .setLabel(this.strings.controller.leave)
-        .setStyle(ButtonStyle.Danger)
-    )]
-  }
-
-  private get displayBoard(): ActionRowBuilder<ButtonBuilder>[] {
-    let result = [];
-    for (let i = 0; i < this.game.boardSize; i++) {
-      result.push(new ActionRowBuilder<ButtonBuilder>());
-      for (let j = 0; j < this.game.boardSize; j++) {
-        this.boardButtons[i][j]
-          .setLabel(`${this.game.board[i][j] ?? '\u200b'}`)
-          .setStyle(this.game.board[i][j] === this.game.goal ? ButtonStyle.Success : ButtonStyle.Primary);
-        result[i].addComponents(this.boardButtons[i][j]);
-      }
-    }
-    return result;
+    return [
+      new ActionRowBuilder<ButtonBuilder>().addComponents(blank(1), arrow("up"), blank(2)),
+      new ActionRowBuilder<ButtonBuilder>().addComponents(arrow("left"), arrow("down"), arrow("right"))
+    ];
   }
 }

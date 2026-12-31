@@ -49,7 +49,7 @@ export default class Tofe extends Command<[boolean]> {
         required: false
       }], 
       permissions: {
-        bot: [PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages]
+        bot: [PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages]
       }
     });
   }
@@ -59,11 +59,9 @@ export default class Tofe extends Command<[boolean]> {
       players: [source.user], 
       hardMode: hardMode ?? false, 
       source: source.source, 
-      time: 30e3, 
+      idleTimeMs: 30e3
     });
 
-    await game.initialize();
-    await game.start();
-    await game.conclude();
+    await game.play();
   }
 }

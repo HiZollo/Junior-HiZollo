@@ -44,7 +44,7 @@ export default class Bigtwo extends Command<[GuildMember, GuildMember, GuildMemb
         `要查看你自己的手牌，你需要點擊「顯示手牌」按鈕，隨後就會出現一則只有你看得到的訊息，上面就有你的手牌\n`+
         `同時，在那則訊息上還會有一個選單，讓你選擇接下來要打出的牌組\n`+
         `選擇完畢後，輪到你時你再按下「出牌」即可打出牌組，當然你也可以按下「跳過」來跳過你的回合\n`+
-        `一個玩家的思考時間有 2 分鐘，超過這個時間就會自動輪到下一位玩家出牌`,
+        `一個玩家的思考時間有 30 秒，超過這個時間就會自動輪到下一位玩家出牌；如果所有玩家連續閒置，遊戲就會結束`,
       options: [{
         type: ApplicationCommandOptionType.User, 
         parseAs: CommandOptionType.Member, 
@@ -65,7 +65,7 @@ export default class Bigtwo extends Command<[GuildMember, GuildMember, GuildMemb
         required: true
       }], 
       permissions: {
-        bot: [PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages]
+        bot: [PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages]
       }
     });
   }
@@ -94,11 +94,9 @@ export default class Bigtwo extends Command<[GuildMember, GuildMember, GuildMemb
     const game = new DjsBigTwo({
       players: playerOptions, 
       source: source.source, 
-      time: 120e3, 
+      idleTimeMs: 30e3, 
     });
 
-    await game.initialize();
-    await game.start();
-    await game.conclude();
+    await game.play();
   }
 }

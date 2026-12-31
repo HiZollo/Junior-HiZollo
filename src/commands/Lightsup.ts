@@ -38,7 +38,7 @@ export default class Lightsup extends Command<[]> {
         `注意當遊戲閒置超過 30 秒時，遊戲會直接結束`,
       aliases: ['lu'], 
       permissions: {
-        bot: [PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages]
+        bot: [PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages]
       }
     });
   }
@@ -47,11 +47,9 @@ export default class Lightsup extends Command<[]> {
     const game = new DjsLightsUp({
       players: [source.user], 
       source: source.source, 
-      time: 30e3, 
+      idleTimeMs: 30e3
     });
 
-    await game.initialize();
-    await game.start();
-    await game.conclude();
+    await game.play();
   }
 }

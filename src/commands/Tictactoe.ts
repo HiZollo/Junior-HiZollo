@@ -34,7 +34,7 @@ export default class TicTacToe extends Command<[GuildMember, number]> {
         `**遊戲規則：**\n`+
         '簡單的圈圈叉叉，你的目標是比對手先將自己的棋子連成三顆一線\n'+
         '開始遊戲後，可以在棋盤上對應的位置按下按鈕來下棋，使用指令者為先手\n'+
-        '注意當其中一名玩家閒置超過 30 秒時，就會視為棄子，如果兩位玩家都棄子，遊戲會直接結束\n',
+        '注意當其中一名玩家閒置超過 30 秒時，就會自動離開遊戲，由對手獲勝\n',
       aliases: ['ttt'], 
       options: [{
         type: ApplicationCommandOptionType.User, 
@@ -51,7 +51,7 @@ export default class TicTacToe extends Command<[GuildMember, number]> {
         maxValue: 4
       }], 
       permissions: {
-        bot: [PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages]
+        bot: [PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages]
       }
     });
   }
@@ -83,11 +83,9 @@ export default class TicTacToe extends Command<[GuildMember, number]> {
       }], 
       boardSize: boardSize ?? 3, 
       source: source.source, 
-      time: 30e3, 
+      idleTimeMs: 30e3, 
     });
 
-    await game.initialize();
-    await game.start();
-    await game.conclude();
+    await game.play();
   }
 }

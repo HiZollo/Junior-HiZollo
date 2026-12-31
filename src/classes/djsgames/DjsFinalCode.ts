@@ -1,143 +1,64 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Message } from 'discord.js';
-import { AI, FinalCode, Player } from '@hizollo/games';
-import { DjsGameWrapper } from './DjsGameWrapper';
+import { TextDisplayBuilder } from 'discord.js';
+import { FinalCode, FinalCodeGuess, ReadonlyPlayer } from '@hizollo/games';
+import { DjsGameWrapper, DjsTopLevelComponent } from './DjsGameWrapper';
 import gameString from '../../features/info/gameString';
 import format from '../../features/utils/format';
-import { DjsInputResult, DjsFinalCodeOptions, FinalCodeStrings } from '../../typings/game';
+import removeMd from '../../features/utils/removeMd';
+import { DjsFinalCodeOptions, DjsMoveOutcome, FinalCodeStrings } from '../../typings/game';
 
-export class DjsFinalCode extends DjsGameWrapper {
-  public strings: FinalCodeStrings;
+export class DjsFinalCode extends DjsGameWrapper<FinalCode, FinalCodeStrings> {
+  protected readonly acceptsMessages: boolean = true;
 
-  protected game: FinalCode;
-  protected inputMode: number;
+  // Whether someone guessed the answer, since the last remaining player also wins when everyone else leaves
+  private answered: boolean = false;
 
-
-  constructor({ players, range, source, time }: DjsFinalCodeOptions) {
-    super({ source, time });
-    this.game = new FinalCode({ players, range });
-
-    this.strings = gameString.finalCode;
-
-    this.inputMode = 0b01;
-    this.buttonFilter = this.buttonFilter.bind(this);
-    this.messageFilter = this.messageFilter.bind(this);
+  constructor({ players, min, max, ...options }: DjsFinalCodeOptions) {
+    super(options, new FinalCode({ players, min, max }), gameString.finalCode);
   }
 
-  async initialize(): Promise<void> {
-    const content = format(this.strings.interval, { min: this.game.range.min, max: this.game.range.max }) + '\n'
-                  + format(this.strings.nowPlayer, { player: `<@${this.game.playerManager.nowPlayer.id}>` });
-    const components = [new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder()
-        .setCustomId('HZG_CTRL_leave')
-        .setLabel(this.strings.controller.leave)
-        .setStyle(ButtonStyle.Danger)
-    )];
-    await super.initialize({ content, components })
+  protected applyInput(input: string, player: ReadonlyPlayer): DjsMoveOutcome | null {
+    const content = input.trim();
+    if (!/^-?\d+$/.test(content)) return null;
+
+    return this.toOutcome(this.game.guess(+content), player);
   }
 
-  getEndContent(): string {
-    const message = this.strings.endMessages;
-    switch (this.game.status.now) {
-      case "WIN":
-        return format(message.win, { player: `<@${this.winner?.id}>`, answer: this.game.answer });
-      case "IDLE":
-        return message.idle;
-      case "STOPPED":
-        return message.stopped;
-      case "DELETED":
-        return message.deleted;
-      default:
-        return '';
+  protected botMove(bot: ReadonlyPlayer): DjsMoveOutcome | null {
+    return this.toOutcome(this.game.playBot(), bot);
+  }
+
+  protected endContent(): string {
+    const result = this.game.result;
+    if (result?.kind === "win") {
+      const message = this.answered ? this.strings.endMessages.win : this.strings.endMessages.lastPlayer;
+      return format(message, {
+        player: result.winners.map(p => `<@${p.id}>`).join('、'),
+        answer: this.game.answer
+      });
     }
+    return super.endContent();
   }
 
-
-  protected buttonFilter(): boolean {
-    return false;
-  }
-
-  protected messageFilter(m: Message): boolean {
-    if (m.author.id !== this.game.playerManager.nowPlayer.id) return false;
-
-    const query = +m.content;
-    if (isNaN(query) || query !== ~~query) return false;
-    return this.game.range.inOpenRange(query);
-  }
-
-  protected idleToDo(nowPlayer: Player): DjsInputResult {
-    nowPlayer.status.set("IDLE");
-    return {
-      content: format(this.strings.previous.idle, { player: nowPlayer.username }) + '\n', 
-    };
-  }
-
-  protected playToDo(nowPlayer: Player, input: string): DjsInputResult {
-    nowPlayer.status.set("PLAYING");
-    nowPlayer.addStep();
-
-    const query = +input;
-    const result = this.game.guess(query);
-    let content = '\u200b';
-    let endStatus = "";
-
-    if (result === 0) {
-      this.winner = nowPlayer;
-      endStatus = "WIN";
+  protected renderBody(): DjsTopLevelComponent[] {
+    const lines = [format(this.strings.interval, { min: this.game.min, max: this.game.max })];
+    if (this.game.phase === "ongoing") {
+      lines.push(format(this.strings.nowPlayer, { player: `<@${this.game.players.current.id}>` }));
     }
-    else {
-      content = result > 0 ?
-        format(this.strings.previous.tooLarge, { query }) + '\n' :
-        format(this.strings.previous.tooSmall, { query }) + '\n';
+    return [new TextDisplayBuilder().setContent(lines.join('\n'))];
+  }
+
+  private toOutcome(result: FinalCodeGuess, player: ReadonlyPlayer): DjsMoveOutcome | null {
+    if (result.error) return null;
+
+    const name = removeMd(player.username);
+    if (result.tooLarge) {
+      return { notice: format(this.strings.previous.tooLarge, { player: name, query: this.game.max }) };
+    }
+    if (result.tooSmall) {
+      return { notice: format(this.strings.previous.tooSmall, { player: name, query: this.game.min }) };
     }
 
-    return {
-      content: content, 
-      endStatus: endStatus
-    };
-  }
-
-  protected async botMove(bot: Player): Promise<DjsInputResult> {
-    bot.addStep();
-
-    const query = await AI.FinalCode(this.game.range);
-    const result = this.game.guess(query);
-    let content = '\u200b';
-    let endStatus = "";
-
-    if (result === 0) {
-      this.winner = bot;
-      endStatus = "WIN";
-    }
-    else {
-      content = result > 0 ?
-        format(this.strings.previous.tooLarge, { query }) + '\n' :
-        format(this.strings.previous.tooSmall, { query }) + '\n';
-    }
-
-    return {
-      content: content, 
-      endStatus: endStatus
-    };
-  }
-
-  protected async update(result: DjsInputResult): Promise<DjsInputResult> {
-    if (!this.mainMessage) {
-      throw new Error("The main message of the game is invalid.");
-    }
-
-    this.game.playerManager.next();
-    result.content += format(this.strings.interval, { min: this.game.range.min, max: this.game.range.max }) + '\n';
-    result.content += format(this.strings.nowPlayer, { player: `<@${this.game.playerManager.nowPlayer.id}>` });
-    await this.mainMessage.edit(result).catch(() => {
-      result.endStatus = "DELETED";
-    });
-    return result;
-  }
-
-  protected async end(status: string): Promise<void> {
-    this.game.end(status);
-
-    const content = format(this.strings.interval, { min: this.game.range.min, max: this.game.range.max })
-    await this.mainMessage?.edit({ content: content, components: [] }).catch(() => {});
+    this.answered = true;
+    return {};
   }
 }
