@@ -76,6 +76,7 @@ export interface BullsAndCowsStrings extends GameStrings {
 }
 
 export interface ChessStrings extends GameStrings {
+  symbols: string[], 
   previous: ChessPreviousStrings, 
   rejected: ChessRejectedStrings, 
   nowPlayer: string, 
@@ -100,6 +101,7 @@ export interface GomokuStrings extends GameStrings {
   columns: string[], 
   grid: string, 
   corner: string, 
+  symbols: string[], 
   previous: GomokuPreviousStrings, 
   rejected: GomokuRejectedStrings, 
   nowPlayer: string, 
@@ -115,6 +117,7 @@ export interface LightsUpStrings extends GameStrings {
 
 export interface TicTacToeStrings extends GameStrings {
   labels: string[][], 
+  symbols: string[], 
   nowPlayer: string, 
   endMessages: TicTacToeEndMessageStrings
 }

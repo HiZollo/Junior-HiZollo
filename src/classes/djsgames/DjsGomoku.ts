@@ -45,7 +45,7 @@ export class DjsGomoku extends DjsGameWrapper<Gomoku, GomokuStrings> {
 
     if (this.game.phase === "ongoing") {
       const player = this.game.players.current;
-      lines.push(format(this.strings.nowPlayer, { player: `<@${player.id}>`, symbol: player.symbol }));
+      lines.push(format(this.strings.nowPlayer, { player: `<@${player.id}>`, symbol: this.strings.symbols[this.game.players.turn] }));
     }
     lines.push(this.boardContent());
 
@@ -61,7 +61,8 @@ export class DjsGomoku extends DjsGameWrapper<Gomoku, GomokuStrings> {
     for (let i = this.game.boardSize - 1; i >= 0; i--) {
       content += '\n' + this.strings.rows[i];
       for (let j = 0; j < this.game.boardSize; j++) {
-        content += this.game.board[i][j] ?? this.strings.grid;
+        const cell = this.game.board[i][j];
+        content += cell === null ? this.strings.grid : this.strings.symbols[cell];
       }
     }
     return content;

@@ -32,7 +32,7 @@ export default class TicTacToe extends Command<[GuildMember, number]> {
       description: '開啟一場圈圈叉叉遊戲', 
       extraDescription:
         `**遊戲規則：**\n`+
-        '簡單的圈圈叉叉，你的目標是比對手先將自己的棋子連成三顆一線\n'+
+        '簡單的圈圈叉叉，你的目標是比對手先將自己的棋子連成一線\n'+
         '開始遊戲後，可以在棋盤上對應的位置按下按鈕來下棋，使用指令者為先手\n'+
         '注意當其中一名玩家閒置超過 30 秒時，就會自動離開遊戲，由對手獲勝\n',
       aliases: ['ttt'], 
@@ -73,13 +73,11 @@ export default class TicTacToe extends Command<[GuildMember, number]> {
       players: [{
         username: source.user.username, 
         id: source.user.id, 
-        bot: source.user.bot, 
-        symbol: '❌'
+        bot: source.user.bot
       }, {
         username: opponent.user.username, 
         id: opponent.user.id, 
-        bot: opponent.user.bot, 
-        symbol: '⭕'
+        bot: opponent.user.bot
       }], 
       boardSize: boardSize ?? 3, 
       source: source.source, 

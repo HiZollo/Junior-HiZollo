@@ -23,8 +23,9 @@ import { ApplicationCommandOptionType, GuildMember, PermissionFlagsBits } from "
 import { Command } from "../classes/Command";
 import { Source } from "../classes/Source";
 import { CommandOptionType, CommandType } from "../typings/enums";
+import gameString from "../features/info/gameString";
 
-const symbols = ['🔵', '🔴'];
+const { symbols } = gameString.gomoku;
 
 export default class Gomoku extends Command<[GuildMember]> {
   constructor() {
@@ -55,8 +56,7 @@ export default class Gomoku extends Command<[GuildMember]> {
   public async execute(source: Source, [opponent]: [GuildMember]): Promise<void> {
     const playerOptions = [source.user, opponent.user]
       .map(({ username, id, bot }) => ({ username, id, bot }))
-      .filter((user, i, arr) => i === arr.findIndex(u => u.id === user.id))
-      .map((p, i) => ({ symbol: symbols[i], ...p }));
+      .filter((user, i, arr) => i === arr.findIndex(u => u.id === user.id));
     
     if (playerOptions.length <= 1) {
       await source.defer({ ephemeral: true });

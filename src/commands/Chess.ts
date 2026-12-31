@@ -24,9 +24,7 @@ import { Command } from "../classes/Command";
 import { Source } from "../classes/Source";
 import { CommandOptionType, CommandType } from "../typings/enums";
 
-const symbols = ['⚪', '⚫'];
-
-export default class Chess extends Command<[GuildMember, GuildMember]> {
+export default class Chess extends Command<[GuildMember]> {
   constructor() {
     super({ 
       type: CommandType.MultiPlayerGame, 
@@ -45,11 +43,10 @@ export default class Chess extends Command<[GuildMember, GuildMember]> {
     });
   }
 
-  public async execute(source: Source, [opponent]: [GuildMember, GuildMember]): Promise<void> {
+  public async execute(source: Source, [opponent]: [GuildMember]): Promise<void> {
     const playerOptions = [source.user, opponent.user]
       .map(({ username, id, bot }) => ({ username, id, bot }))
-      .filter((user, i, arr) => i === arr.findIndex(u => u.id === user.id))
-      .map((p, i) => ({ symbol: symbols[i], ...p }));
+      .filter((user, i, arr) => i === arr.findIndex(u => u.id === user.id));
     
     if (playerOptions.length <= 1) {
       await source.defer({ ephemeral: true });
