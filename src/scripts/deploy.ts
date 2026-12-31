@@ -22,11 +22,11 @@ import { REST } from "@discordjs/rest";
 import { ApplicationCommandOptionAllowedChannelTypes, ApplicationCommandOptionType, Collection, RESTPostAPIApplicationCommandsJSONBody, Routes, SlashCommandBuilder, SlashCommandSubcommandBuilder, SlashCommandSubcommandGroupBuilder } from "discord.js";
 import config from "@root/config";
 import constant from "@root/constant.json";
-import { Command } from "./classes/Command";
-import { CommandGroup } from "./classes/CommandGroup";
-import { CommandLoader } from "./classes/CommandLoader";
-import { CommandType } from "./typings/enums";
-import { HZCommandOptionData } from "./typings/types";
+import { Command } from "../classes/Command";
+import { CommandGroup } from "../classes/CommandGroup";
+import { CommandLoader } from "../classes/CommandLoader";
+import { CommandType } from "../typings/enums";
+import { HZCommandOptionData } from "../typings/types";
 
 type CommandScope = "global" | "dev" | "all";
 
@@ -63,7 +63,7 @@ type CommandScope = "global" | "dev" | "all";
     }
 
     // 正常部署
-    const dirPath = path.join(__dirname, "./commands");
+    const dirPath = path.join(__dirname, "../commands");
     const commands = CommandLoader.load(dirPath);
 
     if (guildId && guildId === constant.devGuild.id) {
