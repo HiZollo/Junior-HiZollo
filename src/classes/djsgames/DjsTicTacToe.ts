@@ -29,19 +29,19 @@ export class DjsTicTacToe extends DjsGameWrapper<TicTacToe, TicTacToeStrings> {
     if (this.game.phase === "ongoing") {
       const player = this.game.players.current;
       components.push(new TextDisplayBuilder().setContent(
-        format(this.strings.nowPlayer, { player: `<@${player.id}>`, symbol: player.symbol })
+        format(this.strings.nowPlayer, { player: `<@${player.id}>`, symbol: this.strings.symbols[this.game.players.turn] })
       ));
     }
 
     for (let i = 0; i < this.game.boardSize; i++) {
       const row = new ActionRowBuilder<ButtonBuilder>();
       for (let j = 0; j < this.game.boardSize; j++) {
-        const symbol = this.game.board[i][j];
+        const cell = this.game.board[i][j];
         row.addComponents(new ButtonBuilder()
           .setCustomId(`HZG_PLAY_${i}_${j}`)
-          .setLabel(symbol ?? this.strings.labels[i][j])
+          .setLabel(cell === null ? this.strings.labels[i][j] : this.strings.symbols[cell])
           .setStyle(ButtonStyle.Primary)
-          .setDisabled(symbol !== null || this.game.phase !== "ongoing")
+          .setDisabled(cell !== null || this.game.phase !== "ongoing")
         );
       }
       components.push(row);

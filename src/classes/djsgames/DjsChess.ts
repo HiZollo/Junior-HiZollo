@@ -59,7 +59,7 @@ export class DjsChess extends DjsGameWrapper<Chess, ChessStrings> {
     if (this.game.phase === "ongoing") {
       const player = this.game.players.current;
       components.push(new TextDisplayBuilder().setContent(
-        format(this.strings.nowPlayer, { player: `<@${player.id}>`, symbol: player.symbol })
+        format(this.strings.nowPlayer, { player: `<@${player.id}>`, symbol: this.strings.symbols[this.game.players.turn] })
       ));
     }
     components.push(new MediaGalleryBuilder().addItems(item => item.setURL(`attachment://${BOARD_FILE_NAME}`)));
@@ -80,7 +80,7 @@ const LAST_MOVE_HIGHLIGHT = 'rgba(150, 200, 0, 0.4)';
 const CHECK_HIGHLIGHT = 'rgba(255, 0, 0, 0.6)';
 
 /**
- * 以白方視角同步渲染棋盤，
+ * 以白方視角同步渲染棋盤
  */
 function drawBoard(game: Chess): Promise<Buffer> {
   const canvas = createCanvas(SQUARE_SIZE * 8, SQUARE_SIZE * 8);

@@ -100,6 +100,7 @@ export default {
       "ambiguousMove": "<player>，場上不只一個棋子可以走 `<move>`，請指定你要移動的是哪一個",
       "promotionRequired": "<player>，你需要指定小兵抵達底線後要升變的棋子"
     },
+    "symbols": ["⚪", "⚫"], 
     "nowPlayer": "現在輪到 <player>（<symbol>）了",
     "playerLeft": "<player> 已離開遊戲", 
     "playerIdle": "<player> 閒置過久，已自動離開遊戲", 
@@ -223,6 +224,7 @@ export default {
       "outOfBoard": "<player>，`<col><row>` 根本不在棋盤上，你要不要去做視力檢查",
       "occupied": "<player>，`<col><row>` 上已經有棋子了，我們不是在玩軍儀"
     },
+    "symbols": ["🔵", "🔴"], 
     "nowPlayer": "現在輪到 <player>（<symbol>）了",
     "playerLeft": "<player> 已離開遊戲", 
     "playerIdle": "<player> 閒置過久，已自動離開遊戲", 
@@ -280,6 +282,7 @@ export default {
       ["\u200b", "\u200b", "\u200b", "\u200b"],
       ["\u200b", "\u200b", "\u200b", "\u200b"]
     ],
+    "symbols": ["❌", "⭕"], 
     "nowPlayer": "現在輪到 <player>（<symbol>）了",
     "playerLeft": "<player> 已離開遊戲", 
     "playerIdle": "<player> 閒置過久，已自動離開遊戲", 
