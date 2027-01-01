@@ -82,18 +82,25 @@ export default class Help extends Command<[string]> {
 
   public getMessageForAllTypes(source: Source) {
     return {
-      components: this.getComponentsForAllTypes(), 
+      components: this.getComponentsForAllTypes(source), 
       embeds: this.getEmbedsForAllTypes(source)
     };
   }
 
-  public getComponentsForAllTypes(): ActionRowBuilder<ButtonBuilder | StringSelectMenuBuilder>[] {
+  private getVisibleTypes(source: Source): CommandType[] {
+    const canViewDeveloper = source.channel.isTestChannel();
+    return Object.values(CommandType).filter((type): type is CommandType =>
+      typeof type === 'number' && type !== CommandType.Developer &&
+      source.client.commands.commands.some(command => command.type === type && CommandHelpRenderer.isCommandVisible(command, canViewDeveloper))
+    );
+  }
+
+  public getComponentsForAllTypes(source: Source): ActionRowBuilder<ButtonBuilder | StringSelectMenuBuilder>[] {
     const menu = new StringSelectMenuBuilder()
       .setCustomId('help_menu_main')
       .setPlaceholder('請選擇一個指令分類');
 
-    for (const type of Object.values(CommandType).filter((t): t is CommandType => typeof t === 'number')) {
-      if (type === CommandType.Developer) continue;
+    for (const type of this.getVisibleTypes(source)) {
       menu.addOptions({
         label: Translator.getCommandTypeChinese(type), 
         description: Translator.getCommandTypeChineseDescription(type), 
@@ -110,9 +117,7 @@ export default class Help extends Command<[string]> {
 
     let counter = 0;
 
-    for (const type of Object.values(CommandType).filter((t): t is CommandType => typeof t === "number")) {
-      if (type === CommandType.Developer) continue;
-
+    for (const type of this.getVisibleTypes(source)) {
       embed.addFields({
         name: `🔹 **${Translator.getCommandTypeChinese(type)}**`,
         value: Translator.getCommandTypeChineseDescription(type),
@@ -151,6 +156,9 @@ export default class Help extends Command<[string]> {
         emoji: '🔹', 
         value: command.path.join("/")
       }))
+
+    // 舊訊息的選單可能還留有已經沒有可見指令的分類
+    if (!options.length) return [];
 
     const menu = new StringSelectMenuBuilder()
       .setCustomId('help_menu_type')

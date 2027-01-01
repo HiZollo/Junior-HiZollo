@@ -22,6 +22,7 @@ import { ApplicationCommandOptionType as DiscordOptionType } from 'discord-api-t
 import constant from '@root/constant.json';
 import { CommandLoader } from '../classes/CommandLoader';
 import { CommandGroup } from '../classes/CommandGroup';
+import { CommandHelpRenderer } from '../classes/CommandHelpRenderer';
 import { Translator } from '../classes/Translator';
 import { CommandOptionType, CommandType } from '../typings/enums';
 import type { Command } from '../classes/Command';
@@ -102,21 +103,16 @@ const serialize = (cmd: Command): Record<string, unknown> => ({
   } : {}),
 });
 
-const order = [
-  CommandType.Information, CommandType.Utility, CommandType.Fun,
-  CommandType.SinglePlayerGame, CommandType.MultiPlayerGame,
-  CommandType.CommandGroup, CommandType.Network, CommandType.Contact,
-  CommandType.Miscellaneous,
-];
-
 const cmds = CommandLoader.load(path.join(__dirname, '../commands'));
-const categories = order
+// 分類順序與可見規則都跟 help 指令一致，網站會直接照這份資料顯示
+const categories = Object.values(CommandType)
+  .filter((type): type is CommandType => typeof type === 'number')
   .map((type) => ({
     id: CommandType[type],
     title: Translator.getCommandTypeChinese(type),
     description: Translator.getCommandTypeChineseDescription(type),
     commands: [...cmds.values()]
-      .filter((c) => c.type === type)
+      .filter((c) => c.type === type && CommandHelpRenderer.isCommandVisible(c, false))
       .sort((a, b) => a.name.localeCompare(b.name))
       .map(serialize),
   }))

@@ -17,15 +17,16 @@
  * You should have received a copy of the GNU General Public License
  * along with Junior HiZollo. If not, see <https://www.gnu.org/licenses/>.
  */
-import { ApplicationCommandOptionType, MessageFlags } from "discord.js";
+import { ApplicationCommandOptionType, MessageFlags, PermissionFlagsBits } from "discord.js";
 import { Command } from "../classes/Command";
 import { Source } from "../classes/Source";
-import { CommandType } from "../typings/enums";
+import { ArgumentParseType, CommandType } from "../typings/enums";
 import { compiler } from '../features/hzscript/compiler';
+import { ExecutionQueue } from '../features/hzscript/ExecutionQueue';
 import { ExecutionError, ExecutionErrorCode, ExecutionWorker } from "@hizollo/hzscript";
 import constant from "@root/constant.json";
 
-export default class Hzs extends Command<[string | null]> {
+export default class Hzs extends Command<[string | null, string | null]> {
   constructor() {
     super({
       type: CommandType.Utility, 
@@ -35,20 +36,48 @@ export default class Hzs extends Command<[string | null]> {
         'HiZollo Script 是由 HiZollo 開發團隊設計的一種簡易程式語言。\n' +
         '有關其語法說明可以參考[這份文件](https://github.com/HiZollo/HiZollo-Script-Compiler/blob/main/docs/syntax.md)。\n' +
         '有關可以接入的額外模組，可以參考[這裡](https://github.com/HiZollo/HiZollo-Script-StdLib/tree/main/docs)的文件。目前可以使用的模組有其中的 \`Math\`、\`io\`、\`time\`。\n\n' +
-        '程式執行時間限制為三秒鐘。如果是在 HiZollo 官方伺服器執行，時間限制為一分鐘。',
+        '程式執行時間限制為 3 秒，輸出最多 1000 個字元。如果是在 HiZollo 官方伺服器執行，時間限制為 15 秒，輸出最多 50000 個字元。\n\n' +
+        '環境變數的格式是 `名稱=值`，多個變數以空格分隔，值不能包含空格。`TZ` 可以設定 `time` 模組的時區，例如 `TZ=Asia/Taipei`；其他變數在程式中的名稱會加上 `HZS_` 前綴。',
       options: [{ 
         type: ApplicationCommandOptionType.String, 
         name: '僅編譯',
         description: '是否僅編譯而不執行。會輸出編譯後的 JavaScript。',
         required: false,
         choices: [{ name: '是', value: '是' }]
+      }, { 
+        type: ApplicationCommandOptionType.String, 
+        name: '環境變數',
+        description: '執行程式時的環境變數，格式為 名稱=值，以空格分隔',
+        required: false
       }], 
+      argumentParseMethod: {
+        type: ArgumentParseType.Custom, 
+        // 訊息指令可以只給環境變數，所以用等號區分兩個參數
+        func: rawArgs => {
+          const tokens = rawArgs.split(/\s+/);
+          return [tokens.find(t => !t.includes('=')) ?? '', tokens.filter(t => t.includes('=')).join(' ')];
+        }
+      }, 
+      permissions: {
+        bot: [PermissionFlagsBits.AttachFiles]
+      }
     });
   }
 
   private userExecutingHzs = new Set<string>()
 
-  public async execute(source: Source, [compileOnly]: [string | null]): Promise<void> {
+  // 每個 shard 各有一份。官方伺服器的時間限制較長，所以分開排隊，避免卡住其他伺服器
+  private queue = new ExecutionQueue(1, 5);
+  private mainGuildQueue = new ExecutionQueue(2, 4);
+
+  public async execute(source: Source, [compileOnly, rawEnv]: [string | null, string | null]): Promise<void> {
+    const env = this.parseEnv(rawEnv ?? '');
+    if (!env) {
+      await source.defer({ flags: MessageFlags.Ephemeral })
+      await source.update({ content: '環境變數的格式不正確，應為 `名稱=值`，多個變數以空格分隔，且名稱只能使用英文字母、數字和底線，不能以數字開頭' })
+      return
+    }
+
     if (this.userExecutingHzs.has(source.user.id)) {
       await source.defer({ flags: MessageFlags.Ephemeral })
       await source.update({ content: '你現在有 HiZollo Script 程式正在等待輸入或執行中，請稍後再試一次' })
@@ -77,8 +106,13 @@ export default class Hzs extends Command<[string | null]> {
       const result = compiler.compile(code);
 
       if (result.errorCount > 0) {
+        // Discord 的訊息上限是 2000 字元，預留空間給結尾的文字
+        const errorLimit = 1800;
+        let errorText = result.errorMessages.textify;
+        if (errorText.length > errorLimit) errorText = `${errorText.slice(0, errorLimit)}\n[錯誤訊息已截斷，僅顯示最前 ${errorLimit} 個字元]`;
+
         message.reply({
-          content: this.wrapInCodeBlock(`${result.errorMessages.textify}\n\n編譯結束，錯誤數量：${result.errorCount}`),
+          content: this.wrapInCodeBlock(`${errorText}\n\n編譯結束，錯誤數量：${result.errorCount}`),
           allowedMentions: { parse: [] }
         });
         return;
@@ -92,17 +126,28 @@ export default class Hzs extends Command<[string | null]> {
         return;
       }
 
-      const isMainGuildOrDevGuild = source.guild.id === constant.mainGuild.id || source.guild.id === constant.devGuild.id;
-      const stdoutLimit = 1000;
+      const isMainGuild = source.guild.id === constant.mainGuild.id;
+      const isDevGuild = source.guild.id === constant.devGuild.id;
+      const timeLimit = isDevGuild ? 60e3 : isMainGuild ? 15e3 : 3e3;
+
+      // 開發伺服器不需要排隊
+      const queue = isDevGuild ? null : isMainGuild ? this.mainGuildQueue : this.queue;
+      if (queue?.isFull) {
+        message.reply('目前有太多程式正在排隊，請稍後再試');
+        return;
+      }
+      if (queue?.isBusy) message.reply(`排隊中，前面還有 ${queue.size} 個程式`);
+
+      const stdoutLimit = isMainGuild || isDevGuild ? 50000 : 1000;
       const stderrLimit = 500;
       try {
         const ew = new ExecutionWorker(result.build.full);
-        const timeLimit = isMainGuildOrDevGuild ? 60e3 : 3e3;
-        const executeResult = await ew.execute({
+        const run = () => ew.execute({
           maxExecutionTime: timeLimit,
+          env,
           resourceLimits: {
-            maxOldGenerationSizeMb: 48,
-            maxYoungGenerationSizeMb: 12,
+            maxOldGenerationSizeMb: 32,
+            maxYoungGenerationSizeMb: 6,
             stackSizeMb: 2,
           },
           stdout: {
@@ -114,6 +159,7 @@ export default class Hzs extends Command<[string | null]> {
             onLimit: 'stop'
           }
         });
+        const executeResult = await (queue ? queue.run(run) : run());
 
         let output = executeResult.stdout
         if (executeResult.stderr) {
@@ -125,7 +171,7 @@ export default class Hzs extends Command<[string | null]> {
 
         const notices: string[] = [];
 
-        if (executeResult.outputLimitExceeded.stdout) notices.push(`[stdout 已截斷，僅顯示最後 ${stdoutLimit} 個字元]`);
+        if (executeResult.outputLimitExceeded.stdout) notices.push(`[stdout 已截斷，僅顯示最後 ${stdoutLimit} 個字元${isMainGuild || isDevGuild ? '' : '，在 HiZollo 官方伺服器執行可以顯示更多'}]`);
         if (executeResult.outputLimitExceeded.stderr) notices.push(`[stderr 已截斷，僅顯示最前 ${stderrLimit} 個字元]`);
 
         if (notices.length > 0) {
@@ -136,8 +182,14 @@ export default class Hzs extends Command<[string | null]> {
           output += notices.join('\n');
         }
 
-        message.reply({
-          content: this.wrapInCodeBlock(`${output}\n\n執行結束，退出代碼 ${executeResult.exitCode}，用時 ${executeResult.executionTime}ms\n`),
+        const summary = `執行結束，退出代碼 ${executeResult.exitCode}，用時 ${executeResult.executionTime}ms`;
+        const content = this.wrapInCodeBlock(`${output}\n\n${summary}\n`);
+        // 超過 Discord 的訊息上限時改用檔案
+        message.reply(content.length > 2000 ? {
+          content: summary,
+          files: [{ attachment: Buffer.from(output), name: 'output.txt' }]
+        } : {
+          content,
           allowedMentions: { parse: [] }
         });
       } catch (err: unknown) {
@@ -147,11 +199,9 @@ export default class Hzs extends Command<[string | null]> {
               message.reply('你的程式在執行過程中出現了錯誤')
               return;
             case ExecutionErrorCode.EXCEED_RUNTIME_LIMIT:
-              if (!isMainGuildOrDevGuild) {
-                message.reply('你的程式超過了運行時間限制（三秒鐘），請調整你的程式或分段執行')
-                source.channel.send('如果你需要更多時間，在 HiZollo 官方伺服器中執行的 HiZollo Script 可以獲得二十倍執行時間')
-              } else {
-                message.reply('你的程式超過了運行時間限制（一分鐘），請調整你的程式或分段執行')
+              message.reply(`你的程式超過了運行時間限制（${timeLimit / 1e3} 秒），請調整你的程式或分段執行`)
+              if (!isMainGuild && !isDevGuild) {
+                source.channel.send('如果你需要更多時間，在 HiZollo 官方伺服器中執行的 HiZollo Script 可以獲得五倍執行時間')
               }
               return;
             case ExecutionErrorCode.EXCEED_MEMORY_LIMIT:
@@ -173,6 +223,22 @@ export default class Hzs extends Command<[string | null]> {
       this.userExecutingHzs.delete(source.user.id)
     }
 
+  }
+
+  /**
+   * 解析使用者給的環境變數，格式不正確時回傳 null
+   *
+   * 除了 TZ 以外都必須加上前綴，否則 NODE_OPTIONS 之類的變數可以解除沙箱的限制
+   */
+  private parseEnv(raw: string): Record<string, string> | null {
+    const env: Record<string, string> = {};
+    for (const pair of raw.split(/\s+/).filter(Boolean)) {
+      const match = pair.match(/^([A-Za-z_]\w*)=(.*)$/);
+      if (!match) return null;
+      const [, name, value] = match;
+      env[name === 'TZ' ? name : `HZS_${name}`] = value;
+    }
+    return env;
   }
 
   private extractContent(content: string): string {

@@ -1,6 +1,6 @@
 {
   "name": "junior-hizollo",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "用 TypeScript 寫成的爛 bot",
   "main": "dist/src/index.js",
   "private": true,
@@ -35,11 +35,11 @@
   "homepage": "https://github.com/HiZollo/Junior-HiZollo#readme",
   "dependencies": {
     "@discordjs/voice": "^0.19.2",
-    "@hizollo/calculator": "^1.1.1",
+    "@hizollo/calculator": "^1.2.0",
     "@hizollo/games": "^3.0.0",
-    "@hizollo/hzscript": "^1.8.0",
+    "@hizollo/hzscript": "^1.11.2",
     "@hizollo/hzscript-stdlib": "github:HiZollo/HiZollo-Script-StdLib#stable",
-    "@hizollo/osu-api": "^1.2.4",
+    "@hizollo/osu-api": "^1.3.1",
     "@napi-rs/canvas": "^1.2.1",
     "discord.js": "^14.28.1",
     "dotenv": "^18.0.9",
