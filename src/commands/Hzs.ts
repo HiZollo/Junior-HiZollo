@@ -17,7 +17,7 @@
  * You should have received a copy of the GNU General Public License
  * along with Junior HiZollo. If not, see <https://www.gnu.org/licenses/>.
  */
-import { ApplicationCommandOptionType, MessageFlags } from "discord.js";
+import { ApplicationCommandOptionType, MessageFlags, PermissionFlagsBits } from "discord.js";
 import { Command } from "../classes/Command";
 import { Source } from "../classes/Source";
 import { ArgumentParseType, CommandType } from "../typings/enums";
@@ -57,6 +57,9 @@ export default class Hzs extends Command<[string | null, string | null]> {
           const tokens = rawArgs.split(/\s+/);
           return [tokens.find(t => !t.includes('=')) ?? '', tokens.filter(t => t.includes('=')).join(' ')];
         }
+      }, 
+      permissions: {
+        bot: [PermissionFlagsBits.AttachFiles]
       }
     });
   }

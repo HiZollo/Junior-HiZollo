@@ -38,7 +38,7 @@ export default class Chess extends Command<[GuildMember]> {
         required: true
       }], 
       permissions: {
-        bot: [PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ViewChannel]
+        bot: [PermissionFlagsBits.AttachFiles, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ViewChannel]
       },
     });
   }
