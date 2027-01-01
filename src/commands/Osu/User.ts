@@ -54,10 +54,20 @@ export default class OsuUser extends Command<[string, number]> {
   public async execute(source: Source, [player, mode]: [string, number]): Promise<void> {
     const gameMode = mode ? mode as GameMode : GameMode.Standard;
 
-    const [user] = await source.client.osu.users
+    const users = await source.client.osu.users
       .getUser({ user: player, gameMode })
-      .catch(() => []);
+      .catch(error => {
+        source.client.logger.error(error);
+        return null;
+      });
 
+    if (!users) {
+      await source.defer({ ephemeral: true });
+      await source.update('osu! 的伺服器目前沒有回應，請稍後再試');
+      return;
+    }
+
+    const [user] = users;
     if (!user) {
       await source.defer({ ephemeral: true });
       await source.update({ content: `我已經盡力了，但仍找不到 ${player} 這位玩家`, allowedMentions: { parse: [] } });

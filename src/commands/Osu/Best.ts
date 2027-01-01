@@ -55,18 +55,24 @@ export default class OsuBest extends Command<[string, number]> {
   public async execute(source: Source, [player, mode]: [string, number]): Promise<void> {
     const gameMode = mode ? mode as GameMode : GameMode.Standard;
 
-    const scores = await source.client.osu.users
-      .getUserBest({ user: player, mode: gameMode })
-      .catch(() => []);
+    const best = await this.fetchBest(source, player, gameMode)
+      .catch(error => {
+        source.client.logger.error(error);
+        return null;
+      });
 
-    if (!scores.length) {
+    if (!best) {
+      await source.defer({ ephemeral: true });
+      await source.update('osu! 的伺服器目前沒有回應，請稍後再試');
+      return;
+    }
+
+    const { scores, user, beatmaps } = best;
+    if (!user) {
       await source.defer({ ephemeral: true });
       await source.update({ content: `我已經盡力了，但仍找不到 ${player} 這位玩家`, allowedMentions: { parse: [] } });
       return;
     }
-
-    const user = (await scores[0].getPlayer())!;
-    const beatmaps = await Promise.all(scores.map(score => score.getBeatmap()))
 
     await source.defer();
     const message = await source.update('清單製作中……');
@@ -118,6 +124,13 @@ export default class OsuBest extends Command<[string, number]> {
     });
   }
 
+  private async fetchBest(source: Source, player: string, mode: GameMode) {
+    const scores = await source.client.osu.users.getUserBest({ user: player, mode });
+    const user = await scores[0]?.getPlayer();
+    const beatmaps = await Promise.all(scores.map(score => score.getBeatmap()));
+    return { scores, user, beatmaps };
+  }
+
   private modResolve(mods: ModsBitField): string[] {
     if (mods.isNone()) return ['-'];
     return mods
@@ -127,7 +140,6 @@ export default class OsuBest extends Command<[string, number]> {
         if (name === "SuddenDeath" && arr.includes("Perfect")) return false;
         return true;
       })
-      .map(name => ModsAbbreviation[name as keyof typeof ModsAbbreviation])
-      .filter(v => v);
+      .map(name => ModsAbbreviation[name as keyof typeof ModsAbbreviation]);
   }
 }
