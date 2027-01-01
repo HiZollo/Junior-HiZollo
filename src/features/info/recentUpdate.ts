@@ -22,6 +22,7 @@ export default `
 - 修復了一些 bug
   - 修正 HZNetwork 跨伺服器轉發會中斷的問題
   - 修正了很多錯字
+  - 修復了 calc 指令的部分錯誤
 - 遊戲相關
   - 遊戲的顯示方式全部改為 Components v2
   - 新增 \`chess\` 指令，現在你可以跟朋友下西洋棋了

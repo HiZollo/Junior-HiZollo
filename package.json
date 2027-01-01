@@ -35,7 +35,7 @@
   "homepage": "https://github.com/HiZollo/Junior-HiZollo#readme",
   "dependencies": {
     "@discordjs/voice": "^0.19.2",
-    "@hizollo/calculator": "^1.1.1",
+    "@hizollo/calculator": "^1.2.0",
     "@hizollo/games": "^3.0.0",
     "@hizollo/hzscript": "^1.11.1",
     "@hizollo/hzscript-stdlib": "github:HiZollo/HiZollo-Script-StdLib#stable",
