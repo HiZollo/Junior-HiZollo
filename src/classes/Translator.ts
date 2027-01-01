@@ -171,7 +171,7 @@ export class Translator extends null {
     [CommandType.Information]: '資訊', 
     [CommandType.Miscellaneous]: '雜項', 
     [CommandType.Network]: '聯絡網', 
-    [CommandType.CommandGroup]: '指令群', 
+    [CommandType.CommandGroup]: '指令群組', 
     [CommandType.Utility]: '功能'
   });
 
@@ -204,7 +204,7 @@ export class Translator extends null {
     [ApplicationCommandOptionType.Role]: '身分組', 
     [ApplicationCommandOptionType.String]: '字串', 
     [ApplicationCommandOptionType.Subcommand]: '子指令', 
-    [ApplicationCommandOptionType.SubcommandGroup]: '指令群', 
+    [ApplicationCommandOptionType.SubcommandGroup]: '指令群組', 
     [ApplicationCommandOptionType.User]: '使用者'
   });
 
@@ -223,7 +223,7 @@ export class Translator extends null {
     [CommandOptionType.Role]: '身分組', 
     [CommandOptionType.String]: '字串', 
     [CommandOptionType.Subcommand]: '子指令', 
-    [CommandOptionType.SubcommandGroup]: '指令群', 
+    [CommandOptionType.SubcommandGroup]: '指令群組', 
     [CommandOptionType.User]: '使用者'
   });
 }
