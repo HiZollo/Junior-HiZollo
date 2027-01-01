@@ -37,7 +37,7 @@
     "@discordjs/voice": "^0.19.2",
     "@hizollo/calculator": "^1.2.0",
     "@hizollo/games": "^3.0.0",
-    "@hizollo/hzscript": "^1.11.1",
+    "@hizollo/hzscript": "^1.11.2",
     "@hizollo/hzscript-stdlib": "github:HiZollo/HiZollo-Script-StdLib#stable",
     "@hizollo/osu-api": "^1.3.1",
     "@napi-rs/canvas": "^1.2.1",
