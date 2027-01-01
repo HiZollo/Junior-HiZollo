@@ -38,7 +38,7 @@ export default class Announcement extends Command<[]> {
     });
   }
 
-  private static Update = recentUpdate.split('\n').slice(0, -1).join('\n\u200b')
+  private static Update = recentUpdate.trimEnd()
 
   public async execute(source: Source): Promise<void> {
     await source.defer();
@@ -46,8 +46,8 @@ export default class Announcement extends Command<[]> {
       .addFields({
         name: '📢 重要公告', 
         value: 
-          `我們重新設計了我們的[網站](${websiteLinks.main} "HiZollo 官方網站")，他現在看起來應該更舒適了，且多了許多資訊。\n\n`+
-          `HiZollo 的開發者開始寫開發日誌了！你可以[點此](${websiteLinks.blog} "開發日誌")前去閱讀。`
+          `我們把網站上的使用教學全部填滿了，你可以到[這裡](${websiteLinks.tutorials} "使用教學")看看有沒有什麼你不知道的 HiZollo 用法\n\n`+
+          `HiZollo Script 正式上線！可以使用 \`hzs\` 指令查看，也可以看看[使用教學](${websiteLinks.tutorials}/hzscript "HiZollo Script 教學")以及[技術文件](https://github.com/HiZollo/HiZollo-Script-Compiler/blob/main/docs/syntax.md)`
       }, {
         name: `📰 最新更新 - ${bot.version}`, 
         value: `> **${bot.releaseDate.year} 年 ${bot.releaseDate.month} 月 ${bot.releaseDate.date} 日**${Announcement.Update}`
