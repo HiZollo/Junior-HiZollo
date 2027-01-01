@@ -77,8 +77,13 @@ export default class Hzs extends Command<[string | null]> {
       const result = compiler.compile(code);
 
       if (result.errorCount > 0) {
+        // Discord 的訊息上限是 2000 字元，預留空間給結尾的文字
+        const errorLimit = 1800;
+        let errorText = result.errorMessages.textify;
+        if (errorText.length > errorLimit) errorText = `${errorText.slice(0, errorLimit)}\n[錯誤訊息已截斷，僅顯示最前 ${errorLimit} 個字元]`;
+
         message.reply({
-          content: this.wrapInCodeBlock(`${result.errorMessages.textify}\n\n編譯結束，錯誤數量：${result.errorCount}`),
+          content: this.wrapInCodeBlock(`${errorText}\n\n編譯結束，錯誤數量：${result.errorCount}`),
           allowedMentions: { parse: [] }
         });
         return;
@@ -101,8 +106,8 @@ export default class Hzs extends Command<[string | null]> {
         const executeResult = await ew.execute({
           maxExecutionTime: timeLimit,
           resourceLimits: {
-            maxOldGenerationSizeMb: 48,
-            maxYoungGenerationSizeMb: 12,
+            maxOldGenerationSizeMb: 32,
+            maxYoungGenerationSizeMb: 6,
             stackSizeMb: 2,
           },
           stdout: {
